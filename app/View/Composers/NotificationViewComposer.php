@@ -21,7 +21,7 @@ class NotificationViewComposer
                     'id'     => $n->id,
                     'title'  => $n->title,
                     'desc'   => $n->body,
-                    'time'   => $n->created_at->diffForHumans(),
+                    'time'   => $n->created_at->locale('id')->diffForHumans(),
                     'read'   => !is_null($n->read_at),
                     'icon'   => $n->data['icon'] ?? 'fa-solid fa-bell',
                     'iconBg' => $n->data['icon_bg'] ?? 'bg-teal-50 text-teal-600',

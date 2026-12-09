@@ -1,4 +1,11 @@
-@extends('admin.layout.layout')
+@extends('layouts.app')
+
+{{-- SEMENTARA: halaman ini belum di-restyle ke design.md (docs/admin.md fase 7), masih butuh Font Awesome. --}}
+@push('head')
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+        integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA=="
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+@endpush
 
 @section('title', 'Verifikasi Penyalur')
 

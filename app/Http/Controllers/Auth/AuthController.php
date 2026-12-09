@@ -22,6 +22,10 @@ class AuthController extends Controller
         $validate = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required'],
+        ], [
+            'email.required'    => 'Email-nya diisi dulu ya.',
+            'email.email'       => 'Format email-nya belum pas. Contoh: nama@email.com',
+            'password.required' => 'Password-nya diisi dulu ya.',
         ]);
 
         $dataUsers = User::where('email', $validate['email'])->first();
@@ -41,8 +45,8 @@ class AuthController extends Controller
         }
 
         return back()->withErrors([
-            'email' => 'The provided credentials do not match our records.',
-        ]);
+            'email' => 'Email atau password-nya belum cocok. Coba cek lagi.',
+        ])->onlyInput('email');
     }
 
     public function register()
@@ -58,13 +62,15 @@ class AuthController extends Controller
             'password'     => 'required|min:8',
             'role'         => 'required|in:penerima,penyalur',
         ], [
-            'nama_lengkap.required' => 'Nama lengkap wajib diisi.',
-            'email.required'        => 'Email wajib diisi.',
-            'email.email'           => 'Format email tidak valid.',
-            'email.unique'          => 'Email sudah terdaftar.',
-            'password.required'     => 'Password wajib diisi.',
+            'nama_lengkap.required' => 'Nama lengkapnya diisi dulu ya.',
+            'nama_lengkap.max'      => 'Namanya kepanjangan, maksimal 255 karakter.',
+            'email.required'        => 'Email-nya diisi dulu ya.',
+            'email.email'           => 'Format email-nya belum pas. Contoh: nama@email.com',
+            'email.unique'          => 'Email ini udah terdaftar. Coba masuk aja.',
+            'password.required'     => 'Password-nya diisi dulu ya.',
             'password.min'          => 'Password minimal 8 karakter.',
-            'role.required'         => 'Role wajib dipilih.',
+            'role.required'         => 'Pilih dulu kamu daftar sebagai apa.',
+            'role.in'               => 'Pilih salah satu: cari beasiswa atau menyalurkan beasiswa.',
         ]);
 
         // Buat user baru
@@ -90,10 +96,10 @@ class AuthController extends Controller
 
         // Redirect ke halaman biodata sesuai role
         if ($request->role === 'penerima') {
-            return redirect()->route('penerima.profile')->with('info', 'Akun berhasil dibuat! Lengkapi biodata kamu terlebih dahulu.');
+            return redirect()->route('penerima.profile')->with('info', 'Akunmu udah jadi! Lengkapi biodata dulu biar bisa mulai melamar.');
         }
 
-        return redirect()->route('penyalur.profile')->with('info', 'Akun berhasil dibuat! Lengkapi profil organisasi kamu.');
+        return redirect()->route('penyalur.profile')->with('info', 'Akunmu udah jadi! Lengkapi profil lembagamu biar bisa diverifikasi admin.');
     }
 
     public function logout()

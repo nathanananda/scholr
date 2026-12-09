@@ -25,6 +25,8 @@ Route::post('/login', [AuthController::class, 'authenticate'])->name('login.auth
 Route::get('/register', [AuthController::class, 'register'])->name('register');
 Route::post('/register', [AuthController::class, 'storeRegister'])->name('register.store');
 Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
+// Layout baru memakai POST + CSRF. GET di atas dipertahankan sampai layout penyalur/penerima dimigrasi (docs/admin.md §4).
+Route::post('/logout', [AuthController::class, 'logout']);
 
 Route::middleware('auth')->group(function () {
     Route::prefix('penyalur')->group(function () {

@@ -5,7 +5,268 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
+/* Token desain Scholr. Sumber kebenaran: design.md (§2 sampai §4). */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+
+    /* Warna inti */
+    --color-brand: #13B58A;          /* dekorasi besar, jangan untuk teks */
+    --color-primary: #087A5C;        /* tombol, link, menu aktif */
+    --color-primary-hover: #066A50;
+    --color-primary-soft: #E3F6EF;
+    --color-ink: #0D3D30;            /* teks utama, section gelap */
+    --color-ink-soft: #18493B;       /* permukaan di atas section ink */
+    --color-ink-muted: #BFD3CC;      /* teks sekunder di atas ink (7,76:1) */
+    --color-ink-line: #6F968A;       /* garis/titik di atas ink (3,71:1) */
+    --color-sun: #FFB938;            /* aksen, selalu dengan teks ink */
+    --color-sun-hover: #F5A623;      /* ink di atasnya 6,00:1 */
+    --color-sun-soft: #FFF3D6;
+
+    /* Netral hangat */
+    --color-canvas: #FFFBF4;
+    --color-surface: #FFFFFF;
+    --color-line: #EAE4D8;           /* border kartu & pemisah */
+    --color-line-strong: #848D88;    /* border kontrol (input), 3:1 non-text */
+    --color-muted: #5C6B66;
+    --color-subtle: #F4F0E7;
+    --color-faint: #7A8783;          /* HANYA ikon dekoratif, bukan teks (3,74:1) */
+
+    /* Status */
+    --color-success: #087A5C;
+    --color-success-soft: #E3F6EF;
+    --color-warning: #8A5300;
+    --color-warning-soft: #FFF3D6;
+    --color-danger: #B42318;
+    --color-danger-hover: #961D14;
+    --color-danger-soft: #FEECEB;
+    --color-info: #1D5FC4;
+    --color-info-soft: #EAF2FE;
+    --color-neutral: #475467;
+    --color-neutral-soft: #F2F4F5;
+
+    /* Radius */
+    --radius-control: 10px;
+    --radius-card: 16px;
+
+    /* Elevasi: hanya untuk elemen yang melayang */
+    --shadow-pop: 0 8px 24px rgb(13 61 48 / 0.12);
+    --shadow-overlay: 0 16px 48px rgb(13 61 48 / 0.18);
+}
+
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+        font-family: var(--font-sans);
+    }
+
+    a[href],
+    button:not(:disabled),
+    summary,
+    select,
+    label[for],
+    [role='button'],
+    [role='tab'],
+    input[type='checkbox'],
+    input[type='radio'] {
+        cursor: pointer;
+    }
+
+    button:disabled,
+    input:disabled,
+    select:disabled,
+    textarea:disabled {
+        cursor: not-allowed;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    /* Di atas section gelap, ring hijau tidak terlihat: pakai kuning pagi. */
+    [data-surface='ink'] :focus-visible {
+        outline-color: var(--color-sun);
+    }
+
+    .tabular-nums {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .material-symbols-rounded {
+        font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+        line-height: 1;
+        user-select: none;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    /* Scrollbar ramping (6px). Chromium/Safari pakai ::-webkit-scrollbar,
+       Firefox pakai scrollbar-width. Thumb line-strong = kontras 3,3:1 di atas canvas. */
+    ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: var(--color-line-strong);
+        border-radius: 9999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: var(--color-ink);
+    }
+
+    ::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--color-line-strong) transparent;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
+}
+
+/*
+ * Motion landing page (design.md §12, dial MOTION 2).
+ * Semua efek hanya jalan kalau user tidak meminta reduced motion, dan konten
+ * hanya disembunyikan kalau JS aktif (class .js di <html>), jadi tanpa JS
+ * semuanya tetap terlihat.
+ */
+@media (prefers-reduced-motion: no-preference) {
+
+    /* 1. Scroll reveal: section muncul saat user sampai ke sana. */
+    .js [data-reveal] {
+        opacity: 0;
+        translate: 0 24px;
+        transition:
+            opacity 0.6s ease-out,
+            translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+        transition-delay: var(--reveal-delay, 0ms);
+    }
+
+    .js [data-reveal].is-visible {
+        opacity: 1;
+        translate: 0 0;
+    }
+
+    /* 2. Headline hero muncul per kata, sekali saat halaman dibuka. */
+    .hero-word {
+        display: inline-block;
+        animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+        animation-delay: calc(var(--i, 0) * 70ms + 100ms);
+    }
+
+    .hero-late {
+        animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+        animation-delay: var(--delay, 600ms);
+    }
+
+    /* 3. Stepper "membangun" jalurnya: titik muncul, garis tergambar, satu per satu. */
+    .stepper-animate .stepper-dot {
+        animation: pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+        animation-delay: calc(var(--step, 0) * 550ms + 700ms);
+    }
+
+    .stepper-animate .stepper-line {
+        transform-origin: left center;
+        animation: draw 0.45s ease-out both;
+        animation-delay: calc(var(--step, 0) * 550ms + 950ms);
+    }
+}
+
+/*
+ * Coretan "cara lama" di section "Bedanya kalau lewat Scholr" (design.md §12).
+ * Default langsung tercoret; dengan JS dan tanpa reduced motion, garisnya
+ * tergambar setelah barisnya muncul.
+ */
+.strike {
+    background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 100% 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .js [data-reveal] .strike {
+        background-size: 0% 1px;
+        transition: background-size 0.6s ease-out;
+        transition-delay: calc(var(--reveal-delay, 0ms) + 450ms);
+    }
+
+    .js [data-reveal].is-visible .strike {
+        background-size: 100% 1px;
+    }
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        translate: 0 0.5em;
+    }
+
+    to {
+        opacity: 1;
+        translate: 0 0;
+    }
+}
+
+@keyframes pop {
+    from {
+        opacity: 0;
+        scale: 0.4;
+    }
+
+    to {
+        opacity: 1;
+        scale: 1;
+    }
+}
+
+@keyframes draw {
+    from {
+        transform: scaleX(0);
+    }
+
+    to {
+        transform: scaleX(1);
+    }
+}
+
+/* Sidebar layouts/app (design.md §7): lebar 248px, bisa diciutkan ke 72px di desktop.
+   Status disimpan di <html data-sidebar>, diatur oleh Alpine appShell. */
+@media (min-width: 1024px) {
+    #sidebar {
+        width: 248px;
+    }
+
+    [data-sidebar='collapsed'] #sidebar {
+        width: 72px;
+    }
+
+    [data-sidebar='collapsed'] #sidebar .sidebar-text {
+        display: none;
+    }
+
+    [data-sidebar='collapsed'] #sidebar .sidebar-dot {
+        display: block;
+    }
 }

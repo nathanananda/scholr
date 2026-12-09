@@ -1,525 +1,529 @@
-<!DOCTYPE html>
-<html lang="id">
+@extends('layouts.guest')
 
-<head>
-    <meta charset="utf-8" />
-    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-    <title>Scholr - Beasiswa untuk Semua Kalangan</title>
-    @vite('resources/css/app.css')
-    <link
-        href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Sans:wght@400;500;600&display=swap"
-        rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-        rel="stylesheet" />
-    <style>
-        body {
-            font-family: 'DM Sans', sans-serif;
-        }
+@section('title', 'Scholr · Cari dan lamar beasiswa, pantau hasilnya')
 
-        h1,
-        h2,
-        h3,
-        h4,
-        .font-display {
-            font-family: 'Sora', sans-serif;
-        }
+@php
+    $today = now()->startOfDay();
 
-        .dot-grid {
-            background-image: radial-gradient(#306576 1px, transparent 1px);
-            background-size: 24px 24px;
-            opacity: 0.30;
-        }
+    // DUMMY: semua data contoh ada di App\Support\LandingContent (design.md §11).
+    $scholarships = collect(\App\Support\LandingContent::scholarships())->map(function ($item) use ($today) {
+        $deadline = \Illuminate\Support\Carbon::parse($item['deadline'])->startOfDay();
+        $daysLeft = (int) $today->diffInDays($deadline, false);
 
-        .typewriter::after {
-            content: '|';
-            animation: blink 1s infinite;
-        }
+        return $item + [
+            'deadline_label' => $deadline->locale('id')->translatedFormat('j M Y'),
+            'days_left' => $daysLeft,
+        ];
+    });
+    $testimonials = \App\Support\LandingContent::testimonials();
+    $stats = \App\Support\LandingContent::stats();
+    $reasons = \App\Support\LandingContent::reasons();
 
-        @keyframes blink {
+    $dashboardRoute = match (auth()->user()?->role) {
+        'penyalur' => 'penyalur.dashboard',
+        'penerima' => 'penerima.dashboard',
+        'admin' => 'admin.dashboard',
+        default => null,
+    };
 
-            0%,
-            100% {
-                opacity: 1;
-            }
+    $navLinks = [
+        ['href' => '#kenapa', 'label' => 'Kenapa Scholr'],
+        ['href' => '#beasiswa', 'label' => 'Beasiswa'],
+        ['href' => '#seleksi', 'label' => 'Cara seleksi'],
+        ['href' => '#penyalur', 'label' => 'Untuk penyalur'],
+    ];
 
-            50% {
-                opacity: 0;
-            }
-        }
+    // Contoh perhitungan yang benar-benar dihitung dengan rumus di PelamarBeasiswaPenyalurController::runSpk.
+    // Bobot: IPK 40% (Benefit), penghasilan orang tua 35% (Cost), prestasi 25% (Benefit).
+    $example = [
+        ['name' => 'Pelamar B', 'ipk' => '3,50', 'income' => 'Rp 1,5 jt', 'achievement' => 3, 'saw' => '0,8590', 'smart' => '0,3500', 'rank_saw' => 1, 'rank_smart' => 3],
+        ['name' => 'Pelamar A', 'ipk' => '3,80', 'income' => 'Rp 3 jt', 'achievement' => 4, 'saw' => '0,7647', 'smart' => '0,6250', 'rank_saw' => 2, 'rank_smart' => 2],
+        ['name' => 'Pelamar C', 'ipk' => '3,90', 'income' => 'Rp 5 jt', 'achievement' => 5, 'saw' => '0,7550', 'smart' => '0,6500', 'rank_saw' => 3, 'rank_smart' => 1],
+    ];
+@endphp
 
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
+@section('body')
+    {{-- ============ NAVBAR ============ --}}
+    <header x-data="{ open: false }" x-on:keydown.escape.window="open = false"
+        class="sticky top-0 z-40 border-b border-line bg-canvas">
+        <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+            <x-wordmark />
 
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
-    </style>
-</head>
-
-<body class="bg-slate-50 text-slate-900 overflow-x-hidden">
-
-    <!-- Navbar -->
-    <header class="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-md shadow-sm border-b border-slate-200/60">
-        <div class="flex items-center justify-between px-10 h-20 max-w-7xl mx-auto">
-            <div class="flex items-center gap-3">
-                <span class="material-symbols-outlined text-teal-800 text-2xl">school</span>
-                <span class="font-display text-2xl font-extrabold text-teal-900 tracking-tight">Scholr</span>
-            </div>
-            <nav class="hidden md:flex items-center gap-8">
-                <a class="text-cyan-700 font-semibold border-b-2 border-cyan-600 text-sm" href="#">Beranda</a>
-                <a class="text-slate-500 hover:text-teal-800 font-medium text-sm transition-colors duration-200"
-                    href="#cara-kerja">Cara Kerja</a>
-                <a class="text-slate-500 hover:text-teal-800 font-medium text-sm transition-colors duration-200"
-                    href="#beasiswa">Beasiswa</a>
-                <a class="text-slate-500 hover:text-teal-800 font-medium text-sm transition-colors duration-200"
-                    href="#tentang-kami">Tentang Kami</a>
+            <nav aria-label="Navigasi utama" class="hidden items-center gap-1 md:flex">
+                @foreach ($navLinks as $link)
+                    <a href="{{ $link['href'] }}"
+                        class="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-medium text-muted transition-colors duration-150 hover:bg-subtle hover:text-ink">
+                        {{ $link['label'] }}
+                    </a>
+                @endforeach
             </nav>
-            <a href="{{ route('login') }}" class="bg-teal-900 text-white px-6 py-2.5 rounded-full font-semibold text-sm hover:bg-teal-700 transition-colors duration-200 active:scale-95">
-                Login
-            </a>
+
+            <div class="flex items-center gap-2">
+                @if ($dashboardRoute)
+                    <x-button :href="route($dashboardRoute)">Buka dashboard</x-button>
+                @else
+                    <x-button variant="ghost" :href="route('login')" class="hidden sm:inline-flex">Masuk</x-button>
+                    <x-button :href="route('register')">Daftar</x-button>
+                @endif
+
+                <button type="button" x-on:click="open = !open" x-bind:aria-expanded="open.toString()"
+                    aria-expanded="false" aria-controls="menu-mobile"
+                    x-bind:aria-label="open ? 'Tutup menu' : 'Buka menu'" aria-label="Buka menu"
+                    class="flex size-11 items-center justify-center rounded-control text-ink transition-colors duration-150 hover:bg-subtle md:hidden">
+                    <x-icon name="menu" size="24" x-text="open ? 'close' : 'menu'" />
+                </button>
+            </div>
         </div>
+
+        {{-- Menu mobile --}}
+        <nav id="menu-mobile" aria-label="Navigasi utama" x-show="open" x-cloak x-transition.opacity.duration.150ms
+            class="border-t border-line bg-canvas px-5 pb-5 pt-2 md:hidden">
+            <ul class="space-y-1">
+                @foreach ($navLinks as $link)
+                    <li>
+                        <a href="{{ $link['href'] }}" x-on:click="open = false"
+                            class="flex min-h-12 items-center rounded-control px-3 text-base font-medium text-ink hover:bg-subtle">
+                            {{ $link['label'] }}
+                        </a>
+                    </li>
+                @endforeach
+                @unless ($dashboardRoute)
+                    <li>
+                        <a href="{{ route('login') }}"
+                            class="flex min-h-12 items-center rounded-control px-3 text-base font-semibold text-primary hover:bg-primary-soft">
+                            Masuk
+                        </a>
+                    </li>
+                @endunless
+            </ul>
+        </nav>
     </header>
 
-    <main>
-        <!-- Hero Section -->
-        <section
-            class="relative min-h-screen pt-32 pb-20 flex flex-col items-center justify-center overflow-hidden bg-slate-50">
-            <div class="absolute inset-0 dot-grid z-0"></div>
-            <div class="max-w-7xl mx-auto px-10 relative z-10 text-center">
-                <div
-                    class="inline-flex items-center gap-2 bg-cyan-100 text-cyan-700 px-4 py-1.5 rounded-full mb-8 border border-cyan-200 text-xs font-semibold">
-                    🎓 10.000+ Penerima Beasiswa
-                </div>
-                <h1
-                    class="font-display text-5xl md:text-6xl font-extrabold text-teal-900 mb-6 max-w-4xl mx-auto leading-tight tracking-tight">
-                    Beasiswa untuk Semua Kalangan
+    <main id="konten">
+        {{-- ============ HERO ============ --}}
+        <section class="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pb-24 lg:pt-20">
+            <div>
+                {{-- Motion: kata muncul berurutan sekali saat dibuka, menarik mata ke pesan utama. --}}
+                <h1 class="text-4xl font-extrabold leading-[1.15] tracking-tight text-ink sm:text-5xl sm:leading-[1.1]">
+                    @foreach (explode(' ', 'Cari beasiswa, lamar, dan pantau hasilnya di satu tempat.') as $i => $word)
+                        <span class="hero-word" style="--i: {{ $i }}">{{ $word }}</span>
+                    @endforeach
                 </h1>
-                <div class="h-10 mb-10">
-                    <span class="text-cyan-600 font-display text-2xl font-bold typewriter" id="typewriter"></span>
+                <p style="--delay: 650ms" class="hero-late mt-5 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
+                    Isi data dan upload dokumen sekali jalan. Setelah itu kamu bisa lihat lamaranmu lagi di tahap
+                    mana, dari dikirim sampai diumumkan, tanpa perlu nanya ke panitia.
+                </p>
+
+                <div style="--delay: 800ms" class="hero-late mt-8 flex flex-col gap-3 sm:flex-row">
+                    <x-button size="lg" :href="route('register')">Daftar & cari beasiswa</x-button>
+                    <x-button size="lg" variant="secondary" :href="route('register', ['role' => 'penyalur'])">
+                        Aku penyalur beasiswa
+                    </x-button>
                 </div>
-                <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-                    <button
-                        class="bg-teal-900 text-white px-8 py-4 rounded-xl font-semibold text-sm flex items-center gap-2 hover:shadow-lg hover:shadow-teal-900/20 transition-all">
-                        Daftar sebagai Penerima
-                        <span class="material-symbols-outlined text-[20px]">arrow_forward</span>
-                    </button>
-                    <button
-                        class="border-2 border-teal-900 text-teal-900 px-8 py-4 rounded-xl font-semibold text-sm hover:bg-teal-50 transition-all">
-                        Jadilah Penyalur
-                    </button>
-                </div>
+
+                @unless ($dashboardRoute)
+                    <p style="--delay: 900ms" class="hero-late mt-5 text-sm text-muted">
+                        Udah punya akun?
+                        <x-text-link :href="route('login')">Masuk di sini</x-text-link>
+                    </p>
+                @endunless
             </div>
 
-            <!-- Hero Image -->
-            <div class="mt-20 w-full max-w-5xl mx-auto px-10">
-                <div class="relative rounded-3xl overflow-hidden shadow-2xl border border-slate-200/60">
-                    <img alt="Education Scene" class="w-full h-[400px] object-cover"
-                        src="https://lh3.googleusercontent.com/aida-public/AB6AXuBc0R2m_oUDdtAfvzKMcFO9H1cFj88X3Y56-qSiuKsppWU3xlAYlXPCq8UAuiR6DR8gB1ZZubMOruFiGRxVDi0RvOg22ljyHGPRcJrLVyeygy24hksogdpzQ9HrJWeRHe9Qu88MF0mlSgQF5-yIK2KPUZ4CsI9SAIOJNMy6R00ChbidGJZrmsv0RtjZ6tN4xIN7Ub-rroGE-ERBLWzN2pROeqEsQsjkO0CjnFOyQ6PmlRfAXv9yHgsln_BOd9hfEZ21xHJZhIvZWVw" />
-                    <div class="absolute inset-0 bg-gradient-to-t from-teal-900/60 to-transparent"></div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Stats Bar -->
-        <section class="bg-teal-900 py-12">
-            <div class="max-w-7xl mx-auto px-10 grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-                <div>
-                    <p class="text-cyan-300 text-2xl font-display font-bold">15k+</p>
-                    <p class="text-white/70 text-sm font-medium">Beasiswa</p>
-                </div>
-                <div>
-                    <p class="text-cyan-300 text-2xl font-display font-bold">200+</p>
-                    <p class="text-white/70 text-sm font-medium">Penyalur</p>
-                </div>
-                <div>
-                    <p class="text-cyan-300 text-2xl font-display font-bold">10k+</p>
-                    <p class="text-white/70 text-sm font-medium">Penerima</p>
-                </div>
-                <div>
-                    <p class="text-cyan-300 text-2xl font-display font-bold">Rp 500M+</p>
-                    <p class="text-white/70 text-sm font-medium">Total</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- How It Works -->
-        <section id="cara-kerja" class="py-24 bg-white">
-            <div class="max-w-7xl mx-auto px-10">
-                <div class="text-center mb-16">
-                    <h2 class="font-display text-4xl font-bold text-teal-900 mb-4">Cara Kerja Scholr</h2>
-                    <p class="text-lg text-slate-500">Proses digital yang transparan dan memudahkan semua pihak.</p>
-                </div>
-                <div class="grid md:grid-cols-2 gap-12">
-
-                    <!-- Penyalur -->
-                    <div class="bg-white p-10 rounded-3xl border border-slate-200 shadow-sm">
-                        <h3 class="font-display text-2xl font-bold text-teal-900 mb-8 flex items-center gap-3">
-                            <span class="material-symbols-outlined text-cyan-600">volunteer_activism</span>
-                            Untuk Penyalur
-                        </h3>
-                        <div class="space-y-8">
-                            <div class="flex gap-4">
-                                <div
-                                    class="w-10 h-10 rounded-full bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0 font-bold text-sm">
-                                    1</div>
-                                <div>
-                                    <p class="font-semibold text-sm mb-1">Buat Program</p>
-                                    <p class="text-base text-slate-500">Tentukan kriteria dan total pendanaan beasiswa
-                                        Anda.</p>
-                                </div>
-                            </div>
-                            <div class="flex gap-4">
-                                <div
-                                    class="w-10 h-10 rounded-full bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0 font-bold text-sm">
-                                    2</div>
-                                <div>
-                                    <p class="font-semibold text-sm mb-1">Seleksi Otomatis</p>
-                                    <p class="text-base text-slate-500">Sistem AI kami membantu memverifikasi dokumen
-                                        pelamar.</p>
-                                </div>
-                            </div>
-                            <div class="flex gap-4">
-                                <div
-                                    class="w-10 h-10 rounded-full bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0 font-bold text-sm">
-                                    3</div>
-                                <div>
-                                    <p class="font-semibold text-sm mb-1">Penyaluran Transparan</p>
-                                    <p class="text-base text-slate-500">Dana dikirim langsung ke penerima dengan laporan
-                                        lengkap.</p>
-                                </div>
-                            </div>
+            {{-- Pratinjau produk: contoh kartu lamaran, dibangun dari komponen asli. --}}
+            {{-- Motion: kartu masuk, lalu jalur lamaran terisi sampai "Diseleksi" dan pesan status muncul,
+                 memperlihatkan inti produk (status yang bergerak) tanpa perlu dijelaskan. --}}
+            <figure style="--delay: 300ms" class="hero-late mx-auto w-full max-w-md lg:max-w-none">
+                <div class="rounded-card border border-line bg-surface p-5 sm:p-6">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-sm text-muted">Yayasan Cahaya Nusantara</p>
+                            <p class="mt-1 text-lg font-bold text-ink">Beasiswa Cahaya Prestasi</p>
                         </div>
+                        <x-chip tone="sun" icon="event">Tutup 5 hari lagi</x-chip>
                     </div>
 
-                    <!-- Penerima -->
-                    <div class="bg-white p-10 rounded-3xl border border-slate-200 shadow-sm">
-                        <h3 class="font-display text-2xl font-bold text-teal-900 mb-8 flex items-center gap-3">
-                            <span class="material-symbols-outlined text-cyan-600">school</span>
-                            Untuk Penerima
-                        </h3>
-                        <div class="space-y-8">
-                            <div class="flex gap-4">
-                                <div
-                                    class="w-10 h-10 rounded-full bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0 font-bold text-sm">
-                                    1</div>
-                                <div>
-                                    <p class="font-semibold text-sm mb-1">Lengkapi Profil</p>
-                                    <p class="text-base text-slate-500">Satu profil untuk melamar ke berbagai program
-                                        beasiswa.</p>
-                                </div>
-                            </div>
-                            <div class="flex gap-4">
-                                <div
-                                    class="w-10 h-10 rounded-full bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0 font-bold text-sm">
-                                    2</div>
-                                <div>
-                                    <p class="font-semibold text-sm mb-1">Temukan Kecocokan</p>
-                                    <p class="text-base text-slate-500">Rekomendasi beasiswa berdasarkan prestasi dan
-                                        minat Anda.</p>
-                                </div>
-                            </div>
-                            <div class="flex gap-4">
-                                <div
-                                    class="w-10 h-10 rounded-full bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0 font-bold text-sm">
-                                    3</div>
-                                <div>
-                                    <p class="font-semibold text-sm mb-1">Mulai Perjalanan</p>
-                                    <p class="text-base text-slate-500">Terima pendanaan dan fokus pada pendidikan
-                                        impian Anda.</p>
-                                </div>
-                            </div>
+                    <dl class="mt-5 grid grid-cols-2 gap-4 rounded-control bg-subtle p-4 text-sm">
+                        <div>
+                            <dt class="text-muted">Manfaat</dt>
+                            <dd class="mt-0.5 font-semibold text-ink">Rp 6 jt / semester</dd>
                         </div>
-                    </div>
+                        <div>
+                            <dt class="text-muted">Jenjang</dt>
+                            <dd class="mt-0.5 font-semibold text-ink">S1</dd>
+                        </div>
+                    </dl>
 
+                    <div class="mt-6 border-t border-line pt-5">
+                        <p class="text-sm font-semibold text-ink">Status lamaranmu</p>
+                        <x-stepper :current="2" compact animate class="mt-4" />
+                        <p style="--delay: 2300ms" class="hero-late mt-5 flex items-start gap-2 rounded-control bg-primary-soft p-3 text-sm text-ink">
+                            <x-icon name="check_circle" class="text-primary" />
+                            Semua dokumenmu udah valid. Tinggal tunggu hasil seleksi ya.
+                        </p>
+                    </div>
+                </div>
+                <figcaption class="mt-3 text-center text-xs text-muted">Contoh tampilan halaman lamaran di Scholr</figcaption>
+            </figure>
+        </section>
+
+        {{-- ============ BEDANYA KALAU LEWAT SCHOLR (DUMMY dari LandingContent::reasons) ============ --}}
+        {{-- Motion: cara lama tercoret setelah barisnya muncul, lalu cara di Scholr terbaca sebagai gantinya. --}}
+        <section id="kenapa" aria-labelledby="kenapa-judul" class="scroll-mt-16 border-t border-line">
+            <div class="mx-auto max-w-6xl px-5 py-14 sm:px-8 lg:py-24">
+                <div data-reveal class="max-w-2xl">
+                    <h2 id="kenapa-judul" class="text-2xl font-bold text-ink sm:text-3xl">Bedanya kalau lewat Scholr</h2>
+                    <p class="mt-3 text-base leading-relaxed text-muted sm:text-lg">
+                        Ngurus beasiswa udah cukup bikin deg-degan. Bagian yang ribetnya kami rapikan, buat pelamar
+                        maupun lembaga yang membuka beasiswa.
+                    </p>
+                </div>
+
+                <div class="mt-10 grid gap-12 lg:grid-cols-2 lg:gap-16">
+                    @foreach ($reasons as $group)
+                        <div>
+                            <h3 data-reveal class="flex items-center gap-3 text-lg font-bold text-ink">
+                                <span class="flex size-10 items-center justify-center rounded-control bg-primary-soft text-primary">
+                                    <x-icon :name="$group['icon']" size="22" />
+                                </span>
+                                {{ $group['audience'] }}
+                            </h3>
+                            <ul class="mt-5 divide-y divide-line border-y border-line">
+                                @foreach ($group['rows'] as $row)
+                                    <li data-reveal style="--reveal-delay: {{ $loop->index * 100 }}ms" class="py-5">
+                                        <p class="text-sm text-muted">
+                                            <span class="sr-only">Biasanya:</span>
+                                            <span class="strike">{{ $row['before'] }}</span>
+                                        </p>
+                                        <p class="mt-2 flex gap-2.5 text-base font-semibold leading-snug text-ink">
+                                            <x-icon name="check_circle" size="22" filled class="text-primary" />
+                                            <span><span class="sr-only">Di Scholr:</span> {{ $row['after'] }}</span>
+                                        </p>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endforeach
                 </div>
             </div>
         </section>
 
-        <!-- Featured Scholarships -->
-        <section id="beasiswa" class="py-24 bg-slate-100 overflow-hidden">
-            <div class="max-w-7xl mx-auto px-10">
-                <div class="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
+        {{-- ============ BEASISWA YANG LAGI BUKA ============ --}}
+        <section id="beasiswa" aria-labelledby="beasiswa-judul" class="scroll-mt-16 border-t border-line bg-surface">
+            <div class="mx-auto max-w-6xl px-5 py-14 sm:px-8 lg:py-20">
+                <div data-reveal class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>
-                        <h2 class="font-display text-4xl font-bold text-teal-900 mb-4">Beasiswa Pilihan</h2>
-                        <p class="text-lg text-slate-500">Kesempatan terbatas yang sedang dibuka saat ini.</p>
+                        <h2 id="beasiswa-judul" class="text-2xl font-bold text-ink sm:text-3xl">Beasiswa yang lagi buka</h2>
+                        <p class="mt-2 text-base text-muted">Masuk dulu buat lihat syarat lengkap dan langsung melamar.</p>
                     </div>
-                    <button class="text-cyan-600 font-semibold text-sm flex items-center gap-2 group">
-                        Lihat Semua
-                        <span
-                            class="material-symbols-outlined group-hover:translate-x-1 transition-transform">chevron_right</span>
-                    </button>
+                    <x-button variant="ghost" :href="route('login')" class="self-start sm:self-auto">
+                        Lihat semua beasiswa
+                    </x-button>
                 </div>
 
-                <div class="flex gap-8 overflow-x-auto pb-8 no-scrollbar -mx-10 px-10">
+                @if ($scholarships->isEmpty())
+                    <x-empty-state icon="school" title="Belum ada beasiswa yang buka"
+                        class="mt-8 rounded-card border border-dashed border-line-strong">
+                        Daftar sekarang biar kamu dapat notifikasi pas ada yang baru.
+                    </x-empty-state>
+                @else
+                    <ul class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($scholarships as $item)
+                            @php
+                                $closed = $item['days_left'] < 0;
+                                $urgent = !$closed && $item['days_left'] <= 7;
+                            @endphp
+                            <li data-reveal style="--reveal-delay: {{ $loop->index * 100 }}ms"
+                                class="flex flex-col rounded-card border border-line bg-canvas p-5">
+                                <p class="text-sm text-muted">{{ $item['penyalur'] }}</p>
+                                <h3 class="mt-1 text-lg font-bold leading-snug text-ink">{{ $item['name'] }}</h3>
 
-                    <!-- Card 1 -->
-                    <div
-                        class="min-w-[320px] md:min-w-[400px] bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl transition-all group">
-                        <div class="h-48 relative">
-                            <img alt="BUMN scholarship"
-                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                src="https://lh3.googleusercontent.com/aida-public/AB6AXuD1OliciBxnIhT2inzBJeaVEuOJa1DwVH6JcZi1wTI8zAzOu283B_KpckxDdfG1xJbUDIwuMLBXYObmj2eIokHa9wHCdqi-LdI7P96rEqe_xPjUoD45PIbC8LIZxv7ZHFbzY-AGk4TDyi-u_Wwp-JWkGg5QqbEEfkOygUftUbTCMoeqJvfBaxv2sSmFdwFKxWS0xlW5C4WbBgzJ_7T5CeYeNXQ_fEpaK0b-2MZbMLxfloN3DF0Gr53vuoo4iRc_VBwOSIdhiLPtd3s" />
-                            <div
-                                class="absolute top-4 right-4 bg-cyan-600 text-white px-3 py-1 rounded-full text-xs font-semibold">
-                                Dibuka</div>
-                        </div>
-                        <div class="p-6">
-                            <div class="flex items-center gap-3 mb-4">
-                                <div
-                                    class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center font-bold text-teal-900 text-xs">
-                                    BUMN</div>
-                                <span class="font-medium text-sm text-slate-500">Kementerian BUMN</span>
-                            </div>
-                            <h3 class="font-display text-xl font-bold text-teal-900 mb-4">Beasiswa Bakti BUMN</h3>
-                            <div class="flex justify-between items-center py-4 border-t border-slate-200">
-                                <div>
-                                    <p class="text-xs text-slate-400 uppercase tracking-wider">Dana</p>
-                                    <p class="font-semibold text-sm text-cyan-600">Full Coverage</p>
+                                <dl class="mt-4 space-y-2 text-sm">
+                                    <div class="flex justify-between gap-4">
+                                        <dt class="text-muted">Manfaat</dt>
+                                        <dd class="text-right font-semibold text-ink">{{ $item['benefit'] }}</dd>
+                                    </div>
+                                    <div class="flex justify-between gap-4">
+                                        <dt class="text-muted">Jenjang</dt>
+                                        <dd class="text-right font-semibold text-ink">{{ $item['level'] }}</dd>
+                                    </div>
+                                    <div class="flex justify-between gap-4">
+                                        <dt class="text-muted">Kuota</dt>
+                                        <dd class="text-right font-semibold text-ink tabular-nums">{{ $item['quota'] }} orang</dd>
+                                    </div>
+                                </dl>
+
+                                <div class="mt-auto pt-5">
+                                    <x-chip :tone="$urgent ? 'sun' : 'neutral'" icon="event">
+                                        @if ($closed)
+                                            Sudah tutup
+                                        @elseif ($item['days_left'] === 0)
+                                            Tutup hari ini
+                                        @elseif ($urgent)
+                                            Tutup {{ $item['days_left'] }} hari lagi
+                                        @else
+                                            Tutup {{ $item['deadline_label'] }}
+                                        @endif
+                                    </x-chip>
                                 </div>
-                                <div class="text-right">
-                                    <p class="text-xs text-slate-400 uppercase tracking-wider">Deadline</p>
-                                    <p class="font-semibold text-sm text-red-500">12 Okt 2024</p>
-                                </div>
-                            </div>
-                        </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        </section>
+
+        {{-- ============ CARA SELEKSI ============ --}}
+        <section id="seleksi" aria-labelledby="seleksi-judul" class="scroll-mt-16">
+            <div class="mx-auto max-w-6xl px-5 py-14 sm:px-8 lg:py-24">
+                <div data-reveal class="max-w-2xl">
+                    <h2 id="seleksi-judul" class="text-2xl font-bold text-ink sm:text-3xl">Gimana seleksinya?</h2>
+                    <p class="mt-3 text-base leading-relaxed text-muted sm:text-lg">
+                        Setiap lamaran lewat jalur yang sama. Kamu selalu tahu sekarang lagi di tahap mana.
+                    </p>
+                </div>
+
+                <x-stepper :current="1" data-reveal style="--reveal-delay: 100ms" class="mt-10" />
+
+                <div class="mt-16 grid items-start gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-14">
+                    <div data-reveal>
+                        <h3 class="text-xl font-bold text-ink">Nilainya dihitung, bukan ditebak</h3>
+                        <p class="mt-3 text-base leading-relaxed text-muted">
+                            Penyalur menentukan kriteria dan bobotnya sebelum seleksi, misalnya IPK atau penghasilan orang
+                            tua. Semua pelamar lalu dinilai dengan rumus yang sama.
+                        </p>
+                        <p class="mt-3 text-base leading-relaxed text-muted">
+                            Scholr menghitung dua metode sekaligus, <strong class="font-semibold text-ink">SAW</strong> dan
+                            <strong class="font-semibold text-ink">SMART</strong>. Hasilnya bisa beda, jadi penyalur bisa
+                            membandingkan keduanya sebelum menetapkan penerima.
+                        </p>
                     </div>
 
-                    <!-- Card 2 -->
-                    <div
-                        class="min-w-[320px] md:min-w-[400px] bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl transition-all group">
-                        <div class="h-48 relative">
-                            <img alt="Djarum Scholarship"
-                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                src="https://lh3.googleusercontent.com/aida-public/AB6AXuB1Plrn98w393Mcj7uatsMQcORahlFY2G3o1ixcTFcUeKpl1c-p7JP7Xwr5new5Oa76O0Cv5HLIQMxNlCUq1W8CXFVgmmAYgUW0ewQN4EZdgN4buqmuWVwcBQFIZyrkVhSSjR0nvprzKOmAnLYBS7IRCEnhbjz8ZiVuUfauFti3Tau6m4WkuU3a4dtjdzOpJuF2E5NjoDwz6OP9LaaJdLOEzWB8mg2O9T70jxAN3-caRvjUOfjwHUnctJklkGR46Uy7d5qp-LZDUqk" />
-                            <div
-                                class="absolute top-4 right-4 bg-cyan-600 text-white px-3 py-1 rounded-full text-xs font-semibold">
-                                Populer</div>
-                        </div>
-                        <div class="p-6">
-                            <div class="flex items-center gap-3 mb-4">
-                                <div
-                                    class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center font-bold text-teal-900 text-xs">
-                                    DJ</div>
-                                <span class="font-medium text-sm text-slate-500">Djarum Foundation</span>
+                    {{-- Interaksi: ganti urutan SAW/SMART, baris bergeser ke ranking barunya. --}}
+                    <figure x-data="rankingDemo" data-reveal style="--reveal-delay: 150ms"
+                        class="min-w-0 rounded-card border border-line bg-surface">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+                            <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                                <span class="font-semibold text-ink">Bobot</span>
+                                <span class="text-muted">IPK 40%</span>
+                                <span class="text-muted">Penghasilan ortu 35%</span>
+                                <span class="text-muted">Prestasi 25%</span>
                             </div>
-                            <h3 class="font-display text-xl font-bold text-teal-900 mb-4">Djarum Plus 2024</h3>
-                            <div class="flex justify-between items-center py-4 border-t border-slate-200">
-                                <div>
-                                    <p class="text-xs text-slate-400 uppercase tracking-wider">Dana</p>
-                                    <p class="font-semibold text-sm text-cyan-600">Rp 12jt/Tahun</p>
-                                </div>
-                                <div class="text-right">
-                                    <p class="text-xs text-slate-400 uppercase tracking-wider">Deadline</p>
-                                    <p class="font-semibold text-sm text-slate-700">30 Des 2024</p>
-                                </div>
+                            <div role="group" aria-label="Urutkan berdasarkan metode"
+                                class="inline-flex rounded-control border border-line-strong p-0.5">
+                                @foreach (['saw' => 'SAW', 'smart' => 'SMART'] as $key => $text)
+                                    <button type="button" x-on:click="sort('{{ $key }}')"
+                                        x-bind:aria-pressed="(by === '{{ $key }}').toString()"
+                                        aria-pressed="{{ $key === 'saw' ? 'true' : 'false' }}"
+                                        x-bind:class="by === '{{ $key }}' ? 'bg-primary text-white' : 'text-muted hover:text-ink'"
+                                        class="min-h-11 rounded-[8px] px-4 text-sm font-semibold transition-colors duration-150">{{ $text }}</button>
+                                @endforeach
                             </div>
                         </div>
-                    </div>
-
-                    <!-- Card 3 -->
-                    <div
-                        class="min-w-[320px] md:min-w-[400px] bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl transition-all group">
-                        <div class="h-48 relative">
-                            <img alt="Excellence Foundation"
-                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                src="https://lh3.googleusercontent.com/aida-public/AB6AXuC22QsorRSAHYjbtpRNWnsISFU2OeS5_AyNlUtwgt1oCd3Gp5jqbGwiUJnmGKAdoIv4P4t_cW-D0A4egWAyJ-PP_Cf4Xl0VzQAV4I3rhFfi2h_FuTYKrFw059OePB-FEyfqFFywWvopaF6ghANfodGA5KG9H5O3t7xPncMFIW6Pt8FBRKGAWhQqffbstFsO099X2zQIU3lnkR9DNueewrnzmrDmIKrbZ9s7r6jvOEL8L230f7gutuA1WaqpwGR7RP7L0YBbg0LUdAo" />
-                            <div
-                                class="absolute top-4 right-4 bg-cyan-100 text-cyan-800 px-3 py-1 rounded-full text-xs font-semibold">
-                                Global</div>
-                        </div>
-                        <div class="p-6">
-                            <div class="flex items-center gap-3 mb-4">
-                                <div
-                                    class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center font-bold text-teal-900 text-xs">
-                                    FE</div>
-                                <span class="font-medium text-sm text-slate-500">Excellence Foundation</span>
-                            </div>
-                            <h3 class="font-display text-xl font-bold text-teal-900 mb-4">Foundation Excellence</h3>
-                            <div class="flex justify-between items-center py-4 border-t border-slate-200">
-                                <div>
-                                    <p class="text-xs text-slate-400 uppercase tracking-wider">Dana</p>
-                                    <p class="font-semibold text-sm text-cyan-600">USD 10,000</p>
-                                </div>
-                                <div class="text-right">
-                                    <p class="text-xs text-slate-400 uppercase tracking-wider">Deadline</p>
-                                    <p class="font-semibold text-sm text-slate-700">15 Jan 2025</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
+                        <x-table caption="Contoh perhitungan skor SAW dan SMART" min-width="560px" :bordered="false">
+                            <x-slot:head>
+                                <tr>
+                                    <th scope="col" class="w-14 text-center">#</th>
+                                    <th scope="col">Pelamar</th>
+                                    <th scope="col" class="text-right">IPK</th>
+                                    <th scope="col" class="text-right">Penghasilan ortu</th>
+                                    <th scope="col" class="text-right">Prestasi</th>
+                                    <th scope="col" class="text-right">Skor SAW</th>
+                                    <th scope="col" class="text-right">Skor SMART</th>
+                                </tr>
+                            </x-slot:head>
+                            @foreach ($example as $row)
+                                <tr data-saw="{{ $row['rank_saw'] }}" data-smart="{{ $row['rank_smart'] }}" class="bg-surface">
+                                    <td class="text-center">
+                                        <span x-text="by === 'saw' ? {{ $row['rank_saw'] }} : {{ $row['rank_smart'] }}"
+                                            x-bind:class="(by === 'saw' ? {{ $row['rank_saw'] }} : {{ $row['rank_smart'] }}) === 1 ? 'bg-primary text-white' : 'bg-subtle text-ink'"
+                                            class="inline-flex size-7 items-center justify-center rounded-full text-xs font-bold tabular-nums">{{ $row['rank_saw'] }}</span>
+                                    </td>
+                                    <th scope="row">{{ $row['name'] }}</th>
+                                    <td class="text-right tabular-nums">{{ $row['ipk'] }}</td>
+                                    <td class="text-right tabular-nums">{{ $row['income'] }}</td>
+                                    <td class="text-right tabular-nums">{{ $row['achievement'] }}/5</td>
+                                    <td x-bind:class="by === 'saw' ? 'font-bold text-ink' : 'text-muted'"
+                                        class="text-right tabular-nums">{{ $row['saw'] }}</td>
+                                    <td x-bind:class="by === 'smart' ? 'font-bold text-ink' : 'text-muted'"
+                                        class="text-right tabular-nums">{{ $row['smart'] }}</td>
+                                </tr>
+                            @endforeach
+                        </x-table>
+                        <figcaption class="border-t border-line px-5 py-4 text-sm text-muted">
+                            Contoh perhitungan. Coba ganti ke SMART: Pelamar B yang juara di SAW turun ke posisi 3.
+                            Makanya penyalur bisa membandingkan keduanya sebelum memutuskan.
+                        </figcaption>
+                    </figure>
                 </div>
             </div>
         </section>
 
-        <!-- Testimonials -->
-        <section id="tentang-kami" class="py-24 bg-white">
-            <div class="max-w-7xl mx-auto px-10">
-                <div class="text-center mb-16">
-                    <h2 class="font-display text-4xl font-bold text-teal-900 mb-4">Kata Mereka</h2>
-                </div>
-                <div class="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-
-                    <!-- Testimonial 1 -->
-                    <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative">
-                        <span
-                            class="material-symbols-outlined text-cyan-200 absolute top-6 right-8 text-6xl">format_quote</span>
-                        <p class="text-lg text-slate-700 italic mb-8 relative z-10">
-                            "Proses penyaluran jadi sangat transparan. Kami bisa melacak setiap rupiah yang dialokasikan
-                            untuk pendidikan anak bangsa."
-                        </p>
-                        <div class="flex items-center gap-4">
-                            <img alt="CSR Director" class="w-12 h-12 rounded-full object-cover"
-                                src="https://lh3.googleusercontent.com/aida-public/AB6AXuBrzWecGnT_8-Stee5T1JGkhtXaxueN7Y4nOKwIQjX_qmvHJH3F9UYzS1f0OjWYNBM6bPGaw7fcfb-hw6mH1eSs8vuHoI62TCrimPn-EOyCSYqqCM5i8tyFJCtpcQbG-MqaI23JcosaQIiZ2D9oRm9qrh9g2cmO1DW3ZEBlQfuqToVgeBfogCp8_Fdx1jd25gxX1FPGE-xo-5-oCiNpOiI-9SKy5TmW9theS8FeOyZYkHr3QSHTKhS5i1JAWX9Qm_Ga1Us6zV8Hez8" />
-                            <div>
-                                <p class="font-semibold text-sm text-teal-900">Andi Pratama</p>
-                                <p class="text-xs text-slate-500">CSR Director, TechCorp Indonesia</p>
-                            </div>
-                        </div>
+        {{-- ============ UNTUK PENYALUR ============ --}}
+        <section id="penyalur" aria-labelledby="penyalur-judul" data-surface="ink" class="scroll-mt-16 bg-ink text-white">
+            <div class="mx-auto grid max-w-6xl gap-12 px-5 py-14 sm:px-8 lg:grid-cols-[1fr_1.3fr] lg:gap-16 lg:py-24">
+                <div data-reveal>
+                    <h2 id="penyalur-judul" class="text-2xl font-bold sm:text-3xl">
+                        Punya program beasiswa? Salurkan lewat Scholr.
+                    </h2>
+                    <p class="mt-4 text-base leading-relaxed text-ink-muted sm:text-lg">
+                        Dari buka pendaftaran sampai menetapkan penerima, semuanya di satu dashboard.
+                    </p>
+                    <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+                        <x-button size="lg" variant="sun" :href="route('register', ['role' => 'penyalur'])">
+                            Daftar sebagai penyalur
+                        </x-button>
                     </div>
-
-                    <!-- Testimonial 2 -->
-                    <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative">
-                        <span
-                            class="material-symbols-outlined text-cyan-200 absolute top-6 right-8 text-6xl">format_quote</span>
-                        <p class="text-lg text-slate-700 italic mb-8 relative z-10">
-                            "Akhirnya saya bisa fokus kuliah tanpa harus memikirkan biaya semester. Scholr sangat
-                            memudahkan proses pendaftaran."
-                        </p>
-                        <div class="flex items-center gap-4">
-                            <img alt="Scholarship Recipient" class="w-12 h-12 rounded-full object-cover"
-                                src="https://lh3.googleusercontent.com/aida-public/AB6AXuBmJadZTityJ47pWUVYVA8jlUFi8hCsq1tDpLpDpTslgQI1Dnl_MwiVgSSIC3VJ2FDqIwbyPnJ9bvWzYmowBitSUvuRybA-PGG2Pu_6SJz0KSENNTfN_Dynur8jZKCYs9voOY4LMI2E6KgyBGJMWV2uLxx6Kk120jwd7I1E_mgnl-0gDcpTnYWUNEBSVR7f-9yM3zAEDzuskfskVbBYSk3WdYerYG2qKSICLxZlmq4UTCiaEUZx5uIqLQtH7sr3ARHrcvsQ-huC2Xk" />
-                            <div>
-                                <p class="font-semibold text-sm text-teal-900">Siti Aminah</p>
-                                <p class="text-xs text-slate-500">Mahasiswa, Universitas Gadjah Mada</p>
-                            </div>
-                        </div>
-                    </div>
-
+                    <p class="mt-4 text-sm text-ink-muted">
+                        Akun penyalur diverifikasi admin dulu sebelum bisa membuka beasiswa.
+                    </p>
                 </div>
+
+                <ul class="grid gap-x-8 gap-y-8 sm:grid-cols-2">
+                    @foreach ([
+                        ['icon' => 'description', 'title' => 'Buka beasiswa', 'desc' => 'Atur kuota, periode, jenjang, dan dokumen yang wajib diupload pelamar.'],
+                        ['icon' => 'tune', 'title' => 'Tentukan kriteria', 'desc' => 'Kasih bobot ke tiap kriteria, misalnya IPK 40%. Totalnya harus pas 100%.'],
+                        ['icon' => 'fact_check', 'title' => 'Cek dokumen pelamar', 'desc' => 'Tandai valid, atau minta pelamar memperbaiki dengan catatan yang jelas.'],
+                        ['icon' => 'leaderboard', 'title' => 'Tetapkan penerima', 'desc' => 'Ranking SAW dan SMART keluar sekaligus. Pilih penerima sesuai kuota.'],
+                    ] as $feature)
+                        <li data-reveal style="--reveal-delay: {{ $loop->index * 100 }}ms" class="border-t border-ink-line pt-5">
+                            <x-icon :name="$feature['icon']" size="28" class="text-brand" />
+                            <h3 class="mt-3 text-lg font-semibold">{{ $feature['title'] }}</h3>
+                            <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">{{ $feature['desc'] }}</p>
+                        </li>
+                    @endforeach
+                </ul>
             </div>
         </section>
 
-        <!-- CTA Banner -->
-        <section class="py-20 px-10">
-            <div
-                class="max-w-7xl mx-auto bg-teal-800 rounded-[40px] p-12 md:p-20 relative overflow-hidden text-center shadow-2xl">
-                <div class="absolute inset-0 dot-grid opacity-10"></div>
-                <div class="relative z-10">
-                    <h2 class="font-display text-5xl font-extrabold text-white mb-8 tracking-tight">Mulai Perjalananmu
-                        Hari Ini</h2>
-                    <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
-                        <button
-                            class="bg-cyan-300 text-teal-900 px-10 py-4 rounded-2xl font-semibold text-sm hover:shadow-xl hover:shadow-cyan-300/20 transition-all">
-                            Cari Beasiswa
-                        </button>
-                        <button
-                            class="border border-white/30 text-white hover:bg-white/10 px-10 py-4 rounded-2xl font-semibold text-sm transition-all">
-                            Daftar Penyalur
-                        </button>
+        {{-- ============ SCHOLR SEJAUH INI (DUMMY dari LandingContent::stats) ============ --}}
+        {{-- Motion: angka dihitung naik sekali saat terlihat, memberi kesan "sudah banyak yang pakai". --}}
+        <section id="dampak" aria-labelledby="dampak-judul" class="scroll-mt-16">
+            <div class="mx-auto max-w-6xl px-5 pt-14 sm:px-8 lg:pt-24">
+                <div class="grid gap-8 lg:grid-cols-[1fr_1.3fr] lg:items-end lg:gap-16">
+                    <div data-reveal>
+                        <h2 id="dampak-judul" class="text-2xl font-bold text-ink sm:text-3xl">Scholr sejauh ini</h2>
+                        <p class="mt-3 text-base leading-relaxed text-muted sm:text-lg">
+                            Dari pelajar yang lagi nyari beasiswa sampai lembaga yang membukanya.
+                        </p>
+                    </div>
+                    <div data-reveal style="--reveal-delay: 100ms">
+                        <p class="text-5xl font-extrabold tracking-tight text-primary sm:text-6xl">
+                            <x-count-up :value="$stats['featured']['value']" :decimals="$stats['featured']['decimals']"
+                                :prefix="$stats['featured']['prefix']" :suffix="$stats['featured']['suffix']" />
+                        </p>
+                        <p class="mt-2 max-w-md text-lg font-semibold text-ink">{{ $stats['featured']['label'] }}</p>
                     </div>
                 </div>
+
+                <dl class="mt-10 grid gap-6 border-t border-line pt-8 sm:grid-cols-3">
+                    @foreach ($stats['items'] as $stat)
+                        <div data-reveal style="--reveal-delay: {{ $loop->index * 100 }}ms" class="flex flex-col-reverse gap-1">
+                            <dt class="flex items-center gap-2 text-sm text-muted">
+                                <x-icon :name="$stat['icon']" size="18" class="text-faint" />
+                                {{ $stat['label'] }}
+                            </dt>
+                            <dd class="text-3xl font-bold text-ink">
+                                <x-count-up :value="$stat['value']" :decimals="$stat['decimals']"
+                                    :prefix="$stat['prefix']" :suffix="$stat['suffix']" />
+                            </dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </div>
+        </section>
+
+        {{-- ============ KATA MEREKA (DUMMY dari LandingContent::testimonials) ============ --}}
+        @if (count($testimonials))
+            <section id="testimoni" aria-labelledby="testimoni-judul" class="scroll-mt-16">
+                <div class="mx-auto max-w-6xl px-5 py-14 sm:px-8 lg:py-24">
+                    <h2 id="testimoni-judul" data-reveal class="text-2xl font-bold text-ink sm:text-3xl">
+                        Kata mereka yang udah pakai
+                    </h2>
+
+                    <div class="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($testimonials as $t)
+                            <figure data-reveal style="--reveal-delay: {{ ($loop->index % 3) * 120 }}ms" @class([
+                                'flex flex-col justify-between rounded-card border border-line p-6',
+                                'bg-surface md:col-span-2 sm:p-8' => $loop->first,
+                                'bg-sun-soft' => $loop->index === 1,
+                                'bg-surface' => $loop->index > 1,
+                            ])>
+                                <div>
+                                    <x-chip :tone="$t['type'] === 'penyalur' ? 'primary' : 'neutral'"
+                                        :icon="$t['type'] === 'penyalur' ? 'apartment' : 'school'">
+                                        {{ $t['type'] === 'penyalur' ? 'Penyalur' : 'Pelamar' }}
+                                    </x-chip>
+                                    <blockquote @class([
+                                        'mt-4 leading-relaxed text-ink',
+                                        'text-lg sm:text-xl' => $loop->first,
+                                        'text-base' => !$loop->first,
+                                    ])>
+                                        <p>“{{ $t['quote'] }}”</p>
+                                    </blockquote>
+                                </div>
+                                <figcaption class="mt-6 flex items-center gap-3">
+                                    <x-avatar :name="$t['name']" />
+                                    <span>
+                                        <span class="block text-sm font-semibold text-ink">{{ $t['name'] }}</span>
+                                        <span class="block text-sm text-muted">{{ $t['role'] }}</span>
+                                    </span>
+                                </figcaption>
+                            </figure>
+                        @endforeach
+                    </div>
+                </div>
+            </section>
+        @endif
+
+        {{-- ============ AJAKAN PENUTUP ============ --}}
+        <section aria-labelledby="ajakan-judul" class="border-t border-line bg-surface">
+            <div data-reveal class="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-14 sm:px-8 md:flex-row md:items-center md:justify-between lg:py-16">
+                <div>
+                    <h2 id="ajakan-judul" class="text-2xl font-bold text-ink sm:text-3xl">Beasiswa berikutnya bisa jadi punyamu</h2>
+                    <p class="mt-2 text-base text-muted">Daftar gratis, lengkapi profil sekali, lalu lamar beasiswa yang cocok.</p>
+                </div>
+                @if ($dashboardRoute)
+                    <x-button size="lg" :href="route($dashboardRoute)" class="shrink-0">Buka dashboard</x-button>
+                @else
+                    <x-button size="lg" :href="route('register')" class="shrink-0">Daftar & cari beasiswa</x-button>
+                @endif
             </div>
         </section>
     </main>
 
-    <!-- Footer -->
-    <footer class="bg-teal-900 w-full py-12 border-t border-white/10">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 px-10 max-w-7xl mx-auto">
-            <div class="col-span-1">
-                <div class="flex items-center gap-2 mb-6">
-                    <span class="material-symbols-outlined text-cyan-300 text-2xl">school</span>
-                    <span class="font-display text-2xl font-bold text-white">Scholr</span>
-                </div>
-                <p class="text-base text-white/80 mb-6">Platform beasiswa digital pertama di Indonesia dengan
-                    transparansi berbasis data.</p>
-                <p class="text-sm font-medium text-white/50">© 2026 Scholr - Aspirasi Digital Indonesia.</p>
-            </div>
+    {{-- ============ FOOTER ============ --}}
+    <footer class="border-t border-line bg-surface">
+        <div class="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-10 sm:px-8 md:flex-row md:items-start md:justify-between">
             <div>
-                <h4 class="text-white font-semibold text-sm mb-6 uppercase tracking-wider">Perusahaan</h4>
-                <ul class="space-y-4">
-                    <li><a class="text-white/80 hover:text-white hover:underline transition-all text-sm"
-                            href="#">Beranda</a></li>
-                    <li><a class="text-white/80 hover:text-white hover:underline transition-all text-sm"
-                            href="#">Tentang Kami</a></li>
-                    <li><a class="text-white/80 hover:text-white hover:underline transition-all text-sm"
-                            href="#">Kontak</a></li>
-                </ul>
+                <x-wordmark />
+                <p class="mt-1 max-w-xs text-sm text-muted">Tempat cari, lamar, dan pantau beasiswa.</p>
             </div>
-            <div>
-                <h4 class="text-white font-semibold text-sm mb-6 uppercase tracking-wider">Layanan</h4>
-                <ul class="space-y-4">
-                    <li><a class="text-white/80 hover:text-white hover:underline transition-all text-sm"
-                            href="#">Cara Kerja</a></li>
-                    <li><a class="text-white/80 hover:text-white hover:underline transition-all text-sm"
-                            href="#">Beasiswa</a></li>
-                    <li><a class="text-white/80 hover:text-white hover:underline transition-all text-sm"
-                            href="#">Penyalur Dana</a></li>
+
+            <nav aria-label="Navigasi footer">
+                <ul class="flex flex-wrap gap-x-2 gap-y-1">
+                    @foreach ($navLinks as $link)
+                        <li>
+                            <a href="{{ $link['href'] }}"
+                                class="inline-flex min-h-11 items-center rounded-control px-2 text-sm text-muted hover:text-ink hover:underline underline-offset-4">
+                                {{ $link['label'] }}
+                            </a>
+                        </li>
+                    @endforeach
+                    @unless ($dashboardRoute)
+                        <li>
+                            <a href="{{ route('login') }}"
+                                class="inline-flex min-h-11 items-center rounded-control px-2 text-sm text-muted hover:text-ink hover:underline underline-offset-4">Masuk</a>
+                        </li>
+                        <li>
+                            <a href="{{ route('register') }}"
+                                class="inline-flex min-h-11 items-center rounded-control px-2 text-sm text-muted hover:text-ink hover:underline underline-offset-4">Daftar</a>
+                        </li>
+                    @endunless
                 </ul>
-            </div>
-            <div>
-                <h4 class="text-white font-semibold text-sm mb-6 uppercase tracking-wider">Legal</h4>
-                <ul class="space-y-4">
-                    <li><a class="text-white/80 hover:text-white hover:underline transition-all text-sm"
-                            href="#">Kebijakan Privasi</a></li>
-                    <li><a class="text-white/80 hover:text-white hover:underline transition-all text-sm"
-                            href="#">Syarat &amp; Ketentuan</a></li>
-                </ul>
-            </div>
+            </nav>
+        </div>
+        <div class="border-t border-line">
+            <p class="mx-auto max-w-6xl px-5 py-5 text-xs text-muted sm:px-8">© {{ date('Y') }} Scholr</p>
         </div>
     </footer>
-
-    <script>
-        // Typewriter
-        const phrases = ["Untuk Pelajar", "Untuk Mahasiswa", "Untuk Profesional"];
-        let phraseIndex = 0,
-            charIndex = 0,
-            isDeleting = false,
-            typeSpeed = 150;
-        const el = document.getElementById('typewriter');
-
-        function type() {
-            const current = phrases[phraseIndex];
-            if (isDeleting) {
-                el.textContent = current.substring(0, charIndex - 1);
-                charIndex--;
-                typeSpeed = 100;
-            } else {
-                el.textContent = current.substring(0, charIndex + 1);
-                charIndex++;
-                typeSpeed = 150;
-            }
-            if (!isDeleting && charIndex === current.length) {
-                isDeleting = true;
-                typeSpeed = 2000;
-            } else if (isDeleting && charIndex === 0) {
-                isDeleting = false;
-                phraseIndex = (phraseIndex + 1) % phrases.length;
-                typeSpeed = 500;
-            }
-            setTimeout(type, typeSpeed);
-        }
-        document.addEventListener('DOMContentLoaded', type);
-
-        // Scroll reveal
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(e => {
-                if (e.isIntersecting) {
-                    e.target.classList.add('opacity-100', 'translate-y-0');
-                    e.target.classList.remove('opacity-0', 'translate-y-10');
-                }
-            });
-        }, {
-            threshold: 0.1
-        });
-
-        document.querySelectorAll('section > div').forEach(el => {
-            el.classList.add('transition-all', 'duration-700', 'opacity-0', 'translate-y-10');
-            observer.observe(el);
-        });
-    </script>
-</body>
-
-</html>
+@endsection

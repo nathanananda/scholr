@@ -31,8 +31,10 @@
     <h1 class="text-3xl font-bold tracking-tight text-ink">Bikin akun Scholr</h1>
     <p class="mt-2 text-base text-muted">Cuma sebentar. Setelah ini kamu tinggal lengkapi profil.</p>
 
+    <x-google-button class="mt-8">Daftar dengan Google</x-google-button>
+
     <form action="{{ route('register.store') }}" method="POST" novalidate x-data="{ loading: false }"
-        x-on:submit="loading = true" class="mt-8 space-y-5">
+        x-on:submit="loading = true" class="mt-6 space-y-5">
         @csrf
 
         <fieldset>
@@ -61,7 +63,7 @@
         </x-button>
     </form>
 
-    <p class="mt-8 text-center text-sm text-muted">
+    <p class="mt-6 text-center text-sm text-muted">
         Udah punya akun?
         <x-text-link :href="route('login')">Masuk di sini</x-text-link>
     </p>

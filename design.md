@@ -258,7 +258,8 @@ Desktop (≥ 1024px)
 | Verifikasi (list/detail) | Approve / tolak | Tabel antrian, detail profil lembaga + dokumen, tolak wajib isi alasan. |
 
 ### Auth (login & register)
-Desktop dua kolom: form di kiri, panel `ink` di kanan berisi satu kalimat nilai Scholr + stepper Jalur Lamaran versi mini. Mobile: hanya form. Register memilih role lewat dua kartu pilihan besar ("Aku cari beasiswa" / "Aku mau menyalurkan beasiswa").
+Desktop dua kolom: **panel informasi `ink` di kiri dengan porsi besar** (sisa lebar layar), **form di kanan dengan lebar tetap** (520px, 560px di layar ≥ 1280px), karena form auth isinya sedikit. Wordmark ada di pojok kiri atas panel. Panel setinggi layar dan menempel saat scroll; isinya: kalimat nilai Scholr, lalu contoh kartu lamaran (stepper bergerak) bersebelahan dengan satu testimoni, lalu tiga angka hitung naik (dummy dari `LandingContent`). Mobile: hanya form, wordmark pindah ke header form.
+Di atas form ada tombol **"Masuk/Daftar dengan Google"** (`<x-google-button>`, logo asli dari `public/images/google-g.svg`) dan pemisah "atau pakai email". Fungsinya belum dibuat: saat diklik, tombol hanya menampilkan pesan bahwa fitur ini belum tersedia, jadi tidak ada tombol mati yang diam saja. Register memilih role lewat dua kartu pilihan besar ("Aku cari beasiswa" / "Aku mau menyalurkan beasiswa").
 
 ---
 
@@ -284,6 +285,7 @@ Semua komponen reusable ada di **satu folder: `resources/views/components/`** da
 | `x-toast` | Flash session (`success`, `info`, `error`). Pasang **sekali** di layout aplikasi | `<x-toast />` |
 | `x-empty-state` | Data kosong: judul + alasan + aksi | `<x-empty-state title="..." icon="school">...<x-slot:action>...</x-slot:action></x-empty-state>` |
 | `x-stepper` | Jalur Lamaran (motif identitas). `current` 0 sampai 3, `compact`, `ink` | `<x-stepper :current="2" compact />` |
+| `x-google-button` | Tombol login/daftar Google + pemisah "atau pakai email". Belum berfungsi, menampilkan pesan "belum tersedia" | `<x-google-button>Masuk dengan Google</x-google-button>` |
 | `x-count-up` | Angka yang dihitung naik sekali saat terlihat; angka akhir sudah dirender server | `<x-count-up :value="1236" />` |
 | `x-skeleton` | Balok skeleton untuk loading, bentuk diatur lewat class (§10.1) | `<x-skeleton class="h-4 w-40" />` |
 | `x-page-skeleton` | Skeleton satu halaman; dipasang otomatis oleh `layouts/app` saat pindah halaman | `<x-page-skeleton :rows="5" />` |

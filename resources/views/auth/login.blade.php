@@ -14,8 +14,10 @@
     <h1 class="text-3xl font-bold tracking-tight text-ink">Masuk ke Scholr</h1>
     <p class="mt-2 text-base text-muted">Selamat datang lagi! Masuk buat lanjut cek beasiswa dan lamaranmu.</p>
 
+    <x-google-button class="mt-8">Masuk dengan Google</x-google-button>
+
     <form action="{{ route('login.authenticate') }}" method="POST" novalidate x-data="{ loading: false }"
-        x-on:submit="loading = true" class="mt-8 space-y-5">
+        x-on:submit="loading = true" class="mt-6 space-y-5">
         @csrf
 
         <x-field name="email" label="Email" type="email" value="{{ old('email') }}" autocomplete="email"
@@ -28,7 +30,7 @@
         </x-button>
     </form>
 
-    <p class="mt-8 text-center text-sm text-muted">
+    <p class="mt-6 text-center text-sm text-muted">
         Belum punya akun?
         <x-text-link :href="route('register')">Bikin akun dulu</x-text-link>
     </p>

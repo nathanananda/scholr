@@ -18,7 +18,7 @@
 
             {{-- Aksi cepat --}}
             <div class="flex items-center gap-2">
-                @if ($scholarship->status !== 'Selesai')
+                @if (!in_array($scholarship->status, ['Selesai', 'Ditangguhkan']))
                     <a href="{{ route('penyalur.beasiswa.edit', $scholarship->id) }}"
                         class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition shadow-sm">
                         <i class="fa-solid fa-pen-to-square text-blue-500"></i> Edit
@@ -32,6 +32,26 @@
                 @endif
             </div>
         </div>
+
+        @if ($scholarship->isSuspended())
+            <x-alert tone="danger" title="Beasiswa ini lagi ditangguhkan admin Scholr" class="mb-6">
+                Selama ditangguhkan, beasiswa ini tidak tampil untuk pelamar dan belum bisa kamu ubah atau seleksi.
+                Alasan: {{ $scholarship->takedown_reason }}
+            </x-alert>
+            <p class="-mt-4 mb-6 text-sm text-muted">
+                Merasa beasiswamu tidak melanggar aturan?
+                <x-text-link :href="route('laporan.create', ['kategori' => 'banding_penangguhan'])" class="underline">Ajukan banding</x-text-link>
+            </p>
+        @elseif ($scholarship->isAwaitingReview())
+            <x-alert tone="info" title="Menunggu review admin Scholr" class="mb-6">
+                Beasiswa ini tayang otomatis setelah disetujui admin. Kamu tetap bisa mengubahnya selama menunggu.
+            </x-alert>
+        @elseif ($scholarship->review_status === 'ditolak')
+            <x-alert tone="warning" title="Admin Scholr belum menyetujui beasiswa ini" class="mb-6">
+                Perbaiki dulu sesuai catatan admin, lalu ubah statusnya ke Aktif untuk mengirim ulang.
+                Catatan admin: {{ $scholarship->review_note }}
+            </x-alert>
+        @endif
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 

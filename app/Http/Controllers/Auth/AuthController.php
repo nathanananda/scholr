@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureUserActive;
 use App\Models\PenerimaProfile;
 use App\Models\PenyalurProfile;
 use App\Models\User;
@@ -30,6 +31,14 @@ class AuthController extends Controller
 
         $dataUsers = User::where('email', $validate['email'])->first();
         if ($dataUsers && Hash::check($validate['password'], $dataUsers->password)) {
+            if ($dataUsers->isSuspended()) {
+                // Password sudah terbukti benar: buka akses ke form banding suspend (BandingAkunController).
+                $request->session()->put(BandingAkunController::SESSION_KEY, $dataUsers->id);
+
+                return back()->withErrors(['email' => EnsureUserActive::messageFor($dataUsers)])->onlyInput('email');
+            }
+
+            $request->session()->forget(BandingAkunController::SESSION_KEY);
             Auth::login($dataUsers);
             if (Auth::user()->role === 'penyalur') {
                 return redirect()->route('penyalur.dashboard');

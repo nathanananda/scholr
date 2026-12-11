@@ -158,6 +158,10 @@
                                 <span class="text-slate-400 text-[11px] truncate">
                                     {{ $scholarship->penyalur->penyalurProfile->organization_name ?? $scholarship->penyalur->name }}
                                 </span>
+                                @if ($scholarship->penyalur->penyalurProfile?->verification_status === 'verified')
+                                    <x-icon name="verified" size="16" class="shrink-0 text-primary" />
+                                    <span class="sr-only">(penyalur terverifikasi)</span>
+                                @endif
                             </div>
 
                             {{-- Nama Beasiswa --}}

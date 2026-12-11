@@ -3,14 +3,8 @@
 @section('title', 'Dashboard')
 
 @php
-    // Data asli: verifikasi penyalur & ringkasan platform. Sisanya DUMMY dari App\Support\AdminDashboardDummy.
     $firstName = strtok(auth()->user()->name, ' ');
     $pendingTotal = $verificationCounts['pending'] ?? 0;
-    $reports = $dummy['reports'];
-    $appeals = $dummy['appeals'];
-    $moderation = $dummy['scholarships'];
-    $accounts = $dummy['accounts'];
-    $activity = $dummy['activity'];
 
     $organizationTypes = [
         'perusahaan' => 'Perusahaan',
@@ -20,49 +14,37 @@
         'lainnya' => 'Lainnya',
     ];
 
-    $reportIcons = [
-        'beasiswa' => 'school',
-        'penyalur' => 'apartment',
-        'pelamar' => 'person',
-        'seleksi' => 'leaderboard',
-        'umum' => 'forum',
-    ];
-
     $ago = fn ($date) => $date->locale('id')->diffForHumans();
 
     $triage = [
         [
-            'href' => '#laporan', 'icon' => 'flag', 'label' => 'Laporan baru',
-            'value' => $reports['counts']['baru'],
-            'hint' => $reports['counts']['mendesak'] . ' mendesak', 'urgent' => $reports['counts']['mendesak'] > 0,
-            'dummy' => true,
-        ],
-        [
             'href' => '#verifikasi', 'icon' => 'verified_user', 'label' => 'Verifikasi penyalur',
             'value' => $pendingTotal,
-            'hint' => $pendingTotal ? 'menunggu dicek' : 'antrian kosong', 'urgent' => false,
-            'dummy' => false,
+            'hint' => $pendingTotal ? 'menunggu dicek' : 'antrian kosong',
         ],
         [
-            'href' => '#banding', 'icon' => 'gavel', 'label' => 'Banding',
-            'value' => count($appeals),
-            'hint' => 'menunggu keputusan', 'urgent' => false,
-            'dummy' => true,
+            'href' => route('admin.laporan.index'), 'icon' => 'flag', 'label' => 'Laporan & banding',
+            'value' => $stats['open_reports'],
+            'hint' => $stats['urgent_reports'] ? "{$stats['urgent_reports']} mendesak" : ($stats['open_reports'] ? 'belum selesai' : 'semua tertangani'),
         ],
         [
-            'href' => '#moderasi-beasiswa', 'icon' => 'rule', 'label' => 'Review beasiswa',
-            'value' => count($moderation['review_queue']),
-            'hint' => $moderation['suspended'] . ' sedang ditangguhkan', 'urgent' => false,
-            'dummy' => true,
+            'href' => route('admin.review.index'), 'icon' => 'rule', 'label' => 'Antrian review',
+            'value' => $stats['waiting_review'],
+            'hint' => $stats['waiting_review'] ? 'menunggu tayang' : 'antrian kosong',
+        ],
+        [
+            'href' => route('admin.beasiswa.index', ['status' => 'Aktif']), 'icon' => 'school', 'label' => 'Beasiswa lagi buka',
+            'value' => $stats['active_scholarships'],
+            'hint' => 'bisa dilamar sekarang',
         ],
     ];
 @endphp
 
 @section('content')
     <x-page-header :title="'Halo, ' . $firstName . '!'"
-        description="Ini yang perlu kamu tangani hari ini. Yang menyangkut keamanan pengguna didahulukan." />
+        description="Ini yang perlu kamu tangani hari ini. Penyalur yang menunggu verifikasi didahulukan." />
 
-    {{-- ============ ANTRIAN HARI INI (lompat ke bagiannya) ============ --}}
+    {{-- ============ RINGKASAN ANTRIAN ============ --}}
     <nav aria-label="Ringkasan antrian" class="mb-8">
         <ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             @foreach ($triage as $tile)
@@ -73,18 +55,9 @@
                             <x-icon :name="$tile['icon']" size="22" />
                         </span>
                         <span class="min-w-0 flex-1">
-                            <span class="flex items-center justify-between gap-2">
-                                <span class="truncate text-sm font-medium text-muted">{{ $tile['label'] }}</span>
-                                @if ($tile['dummy'])
-                                    <span class="shrink-0 text-xs font-medium text-muted">Contoh</span>
-                                @endif
-                            </span>
-                            <span class="mt-0.5 block text-2xl font-bold tabular-nums text-ink">{{ $tile['value'] }}</span>
-                            <span @class([
-                                'block text-xs font-semibold',
-                                'text-danger' => $tile['urgent'],
-                                'text-muted' => !$tile['urgent'],
-                            ])>{{ $tile['hint'] }}</span>
+                            <span class="block truncate text-sm font-medium text-muted">{{ $tile['label'] }}</span>
+                            <span class="mt-0.5 block text-2xl font-bold tabular-nums text-ink">{{ number_format($tile['value'], 0, ',', '.') }}</span>
+                            <span class="block text-xs font-semibold text-muted">{{ $tile['hint'] }}</span>
                         </span>
                     </a>
                 </li>
@@ -95,47 +68,7 @@
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         {{-- ============ KOLOM UTAMA ============ --}}
         <div class="min-w-0 space-y-6">
-            {{-- Laporan & keluhan (DUMMY, docs/admin.md §2.4) --}}
-            <x-card id="laporan" class="scroll-mt-24" title="Laporan & keluhan masuk"
-                description="Dugaan penipuan ditandai mendesak dan ada di paling atas." padding="none">
-                <x-slot:actions>
-                    <x-chip icon="science">Data contoh</x-chip>
-                </x-slot:actions>
-
-                <ul class="divide-y divide-line">
-                    @foreach (collect($reports['items'])->sortByDesc('urgent') as $report)
-                        <li class="flex gap-4 px-4 py-4 sm:px-5">
-                            <span @class([
-                                'flex size-10 shrink-0 items-center justify-center rounded-full',
-                                'bg-danger-soft text-danger' => $report['urgent'],
-                                'bg-subtle text-muted' => !$report['urgent'],
-                            ])>
-                                <x-icon :name="$reportIcons[$report['object_type']] ?? 'flag'" size="20" />
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <p class="text-base font-semibold text-ink">{{ $report['category'] }}</p>
-                                    @if ($report['urgent'])
-                                        <x-chip tone="danger" icon="priority_high">Mendesak</x-chip>
-                                    @endif
-                                    <x-chip :tone="$report['status'] === 'baru' ? 'info' : 'warning'">
-                                        {{ $report['status'] === 'baru' ? 'Baru' : 'Diproses' }}
-                                    </x-chip>
-                                </div>
-                                <p class="mt-1 truncate text-sm text-ink">{{ $report['object'] }}</p>
-                                <p class="mt-0.5 text-xs text-muted">
-                                    {{ $report['code'] }} · Dari {{ $report['reporter'] }} · {{ $ago($report['at']) }}
-                                </p>
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
-                <p class="border-t border-line px-4 py-3 text-xs text-muted sm:px-5">
-                    {{ $reports['counts']['diproses'] }} laporan lain sedang diproses. Halaman laporan belum dibuat.
-                </p>
-            </x-card>
-
-            {{-- Verifikasi penyalur (DATA ASLI) --}}
+            {{-- Verifikasi penyalur --}}
             <x-card id="verifikasi" class="scroll-mt-24" title="Antrian verifikasi penyalur"
                 description="Yang paling lama menunggu ada di atas. Cek datanya sebelum penyalur bisa membuka beasiswa."
                 padding="none">
@@ -149,7 +82,7 @@
 
                 @if ($pendingProfiles->isEmpty())
                     <x-empty-state icon="task_alt" title="Semua penyalur udah kamu cek">
-                        Penyalur baru yang mendaftar bakal muncul di sini.
+                        Penyalur yang selesai mengisi profil lembaganya bakal muncul di sini.
                     </x-empty-state>
                 @else
                     <ul class="divide-y divide-line">
@@ -189,85 +122,50 @@
                 @endif
             </x-card>
 
-            {{-- Moderasi beasiswa (DUMMY, docs/admin.md §2.2) --}}
-            <x-card id="moderasi-beasiswa" class="scroll-mt-24" title="Moderasi beasiswa" padding="none">
-                <x-slot:actions>
-                    <x-chip icon="science">Data contoh</x-chip>
-                </x-slot:actions>
+            {{-- Beasiswa yang baru tayang --}}
+            <x-card title="Beasiswa yang baru tayang"
+                description="Beasiswa buka terbaru. Cek isinya kalau ada yang terasa janggal, mis. meminta biaya pendaftaran."
+                padding="none">
+                @if ($latestScholarships->isNotEmpty())
+                    <x-slot:actions>
+                        <x-button variant="secondary" :href="route('admin.beasiswa.index')">Lihat semua beasiswa</x-button>
+                    </x-slot:actions>
+                @endif
 
-                <div class="flex flex-col gap-3 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                    <div>
-                        <p class="text-sm text-muted">Mode moderasi</p>
-                        <p class="text-base font-semibold text-ink">
-                            {{ $moderation['mode'] === 'setelah_tayang' ? 'Setelah tayang' : 'Sebelum tayang' }}
-                        </p>
-                        <p class="mt-0.5 text-sm text-muted">
-                            {{ $moderation['mode'] === 'setelah_tayang'
-                                ? 'Beasiswa dari penyalur terverifikasi langsung tayang. Penyalur yang ditandai "wajib review" tetap masuk antrian.'
-                                : 'Setiap beasiswa baru dicek dulu sebelum bisa dilamar.' }}
-                        </p>
-                    </div>
-                    <x-chip tone="danger" icon="pause_circle" class="self-start sm:self-center">
-                        {{ $moderation['suspended'] }} ditangguhkan
-                    </x-chip>
-                </div>
-
-                <p class="px-4 pt-4 text-sm font-semibold text-ink sm:px-5">Menunggu review</p>
-                <ul class="divide-y divide-line">
-                    @foreach ($moderation['review_queue'] as $item)
-                        <li class="flex items-center gap-4 px-4 py-3.5 sm:px-5">
-                            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-subtle text-muted">
-                                <x-icon name="school" size="20" />
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-semibold text-ink">{{ $item['name'] }}</p>
-                                <p class="truncate text-xs text-muted">{{ $item['penyalur'] }} · diajukan {{ $ago($item['at']) }}</p>
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
+                @if ($latestScholarships->isEmpty())
+                    <x-empty-state icon="school" title="Belum ada beasiswa yang buka">
+                        Beasiswa yang sedang menerima pelamar bakal muncul di sini.
+                    </x-empty-state>
+                @else
+                    <ul class="divide-y divide-line">
+                        @foreach ($latestScholarships as $scholarship)
+                            @php
+                                $orgProfile = $scholarship->penyalur?->penyalurProfile;
+                                $orgName = $orgProfile?->organization_name ?: ($scholarship->penyalur?->name ?? 'Penyalur dihapus');
+                            @endphp
+                            <li>
+                                <a href="{{ route('admin.beasiswa.show', $scholarship) }}"
+                                    class="group flex items-center gap-4 px-4 py-4 transition-colors duration-150 hover:bg-subtle sm:px-5">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate text-base font-semibold text-ink">{{ $scholarship->name }}</p>
+                                        <p class="mt-0.5 truncate text-sm text-muted">
+                                            {{ $orgName }} · tayang {{ $ago($scholarship->created_at) }}
+                                        </p>
+                                    </div>
+                                    <p class="hidden shrink-0 text-sm text-muted sm:block">
+                                        <span class="font-semibold tabular-nums text-ink">{{ number_format($scholarship->applications_count, 0, ',', '.') }}</span> pelamar
+                                    </p>
+                                    <x-icon name="chevron_right" size="22" class="shrink-0 text-primary transition-transform duration-150 group-hover:translate-x-0.5" />
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
             </x-card>
         </div>
 
         {{-- ============ KOLOM SAMPING ============ --}}
         <div class="min-w-0 space-y-6">
-            {{-- Banding (DUMMY, docs/admin.md §1 prinsip 5) --}}
-            <x-card id="banding" class="scroll-mt-24" title="Banding" description="Keberatan atas tindakan admin.">
-                <x-slot:actions>
-                    <x-chip icon="science">Data contoh</x-chip>
-                </x-slot:actions>
-
-                <ul class="-my-1 space-y-4">
-                    @foreach ($appeals as $appeal)
-                        <li>
-                            <x-chip tone="warning">{{ $appeal['type'] }}</x-chip>
-                            <p class="mt-2 text-sm font-semibold text-ink">{{ $appeal['who'] }}</p>
-                            <p class="mt-0.5 text-sm text-muted">“{{ $appeal['note'] }}”</p>
-                            <p class="mt-1 text-xs text-muted">{{ $ago($appeal['at']) }}</p>
-                        </li>
-                    @endforeach
-                </ul>
-            </x-card>
-
-            {{-- Akun disuspend (DUMMY, docs/admin.md §2.3) --}}
-            <x-card title="Akun disuspend">
-                <x-slot:actions>
-                    <x-chip icon="science">Data contoh</x-chip>
-                </x-slot:actions>
-
-                <p class="text-3xl font-bold tabular-nums text-ink">{{ $accounts['suspended'] }}</p>
-                <ul class="mt-3 space-y-3">
-                    @foreach ($accounts['items'] as $account)
-                        <li class="rounded-control bg-subtle p-3">
-                            <p class="text-sm font-semibold text-ink">{{ $account['name'] }}</p>
-                            <p class="mt-0.5 text-sm text-muted">{{ $account['reason'] }}</p>
-                            <p class="mt-1 text-xs text-muted">{{ ucfirst($account['role']) }} · {{ $ago($account['at']) }}</p>
-                        </li>
-                    @endforeach
-                </ul>
-            </x-card>
-
-            {{-- Status penyalur (DATA ASLI) --}}
             <x-card title="Status penyalur">
                 <ul class="-my-1 space-y-1">
                     @foreach (['pending', 'verified', 'rejected'] as $status)
@@ -284,11 +182,27 @@
                 </ul>
             </x-card>
 
-            {{-- Ringkasan platform (DATA ASLI) --}}
+            <x-card title="Moderasi">
+                <ul class="-my-1 space-y-1">
+                    @foreach ([
+                        ['label' => 'Akun di-suspend', 'value' => $stats['suspended_accounts'], 'href' => route('admin.akun.index', ['status' => 'suspended'])],
+                        ['label' => 'Beasiswa ditangguhkan', 'value' => $stats['suspended_scholarships'], 'href' => route('admin.beasiswa.index', ['status' => 'Ditangguhkan'])],
+                    ] as $item)
+                        <li>
+                            <a href="{{ $item['href'] }}"
+                                class="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-control px-2 text-sm transition-colors duration-150 hover:bg-subtle">
+                                <span class="text-muted">{{ $item['label'] }}</span>
+                                <span class="text-base font-bold tabular-nums text-ink">{{ number_format($item['value'], 0, ',', '.') }}</span>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </x-card>
+
             <x-card title="Ringkasan platform">
                 <dl class="space-y-3 text-sm">
                     @foreach ([
-                        ['label' => 'Beasiswa yang lagi buka', 'value' => $stats['active_scholarships']],
+                        ['label' => 'Beasiswa tahap seleksi', 'value' => $stats['selection_scholarships']],
                         ['label' => 'Penerima terdaftar', 'value' => $stats['penerima']],
                         ['label' => 'Penyalur terdaftar', 'value' => $stats['penyalur']],
                     ] as $stat)
@@ -302,33 +216,78 @@
         </div>
     </div>
 
-    {{-- ============ AKTIVITAS ADMIN (DUMMY, docs/admin.md §2.6) ============ --}}
+    {{-- ============ LAPORAN PERLU DITANGANI ============ --}}
+    <x-card class="mt-6" title="Laporan perlu ditangani"
+        description="Yang mendesak (dugaan pungutan biaya atau dokumen palsu) dan yang paling lama menunggu ada di atas.">
+        @if ($openReports->isNotEmpty())
+            <x-slot:actions>
+                <x-button variant="secondary" :href="route('admin.laporan.index')">Lihat semua laporan</x-button>
+            </x-slot:actions>
+        @endif
+
+        @if ($openReports->isEmpty())
+            <p class="text-sm text-muted">Semua laporan dan banding sudah ditangani.</p>
+        @else
+            <ul class="-my-2 divide-y divide-line">
+                @foreach ($openReports as $report)
+                    <li>
+                        <a href="{{ route('admin.laporan.show', $report) }}"
+                            class="-mx-2 flex min-h-11 flex-wrap items-center justify-between gap-3 rounded-control px-2 py-3 transition-colors duration-150 hover:bg-subtle">
+                            <span class="min-w-0">
+                                <span class="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+                                    {{ $report->categoryLabel() }}
+                                    @if ($report->is_urgent)
+                                        <x-chip tone="danger" icon="priority_high">Mendesak</x-chip>
+                                    @endif
+                                    @if ($report->status === 'diproses' && $report->isAwaitingAdmin())
+                                        <x-chip tone="warning" icon="mark_chat_unread">Menunggu balasanmu</x-chip>
+                                    @endif
+                                </span>
+                                <span class="mt-0.5 block text-sm text-muted">
+                                    {{ $report->subject_label ?? 'Tanpa objek' }} · {{ $ago($report->created_at) }}
+                                </span>
+                            </span>
+                            <x-status-chip type="report" :status="$report->status" />
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </x-card>
+
+    {{-- ============ AKTIVITAS ADMIN TERBARU ============ --}}
     <x-card class="mt-6" title="Aktivitas admin terbaru"
         description="Setiap tindakan admin tercatat, lengkap dengan alasannya.">
-        <x-slot:actions>
-            <x-chip icon="science">Data contoh</x-chip>
-        </x-slot:actions>
+        @if ($activity->isNotEmpty())
+            <x-slot:actions>
+                <x-button variant="secondary" :href="route('admin.aktivitas.index')">Lihat semua aktivitas</x-button>
+            </x-slot:actions>
+        @endif
 
-        <ol class="relative space-y-5">
-            @foreach ($activity as $log)
-                <li class="relative flex gap-4">
-                    @unless ($loop->last)
-                        <span class="absolute bottom-[-20px] left-[19px] top-10 w-0.5 bg-line" aria-hidden="true"></span>
-                    @endunless
-                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-subtle text-muted">
-                        <x-icon :name="$log['icon']" size="20" />
-                    </span>
-                    <div class="min-w-0 pt-0.5">
-                        <p class="text-sm text-ink">
-                            <span class="font-semibold">{{ $log['action'] }}</span> · {{ $log['target'] }}
-                        </p>
-                        @if ($log['reason'])
-                            <p class="mt-0.5 text-sm text-muted">Alasan: {{ $log['reason'] }}</p>
-                        @endif
-                        <p class="mt-0.5 text-xs text-muted">{{ $ago($log['at']) }}</p>
-                    </div>
-                </li>
-            @endforeach
-        </ol>
+        @if ($activity->isEmpty())
+            <p class="text-sm text-muted">Belum ada tindakan admin. Verifikasi, suspend, dan penangguhan beasiswa bakal tercatat di sini.</p>
+        @else
+            <ol class="relative space-y-5">
+                @foreach ($activity as $log)
+                    <li class="relative flex gap-4">
+                        @unless ($loop->last)
+                            <span class="absolute bottom-[-20px] left-[19px] top-10 w-0.5 bg-line" aria-hidden="true"></span>
+                        @endunless
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-subtle text-muted">
+                            <x-icon :name="$log->icon()" size="20" />
+                        </span>
+                        <div class="min-w-0 pt-0.5">
+                            <p class="text-sm text-ink">
+                                <span class="font-semibold">{{ $log->label() }}</span> · {{ $log->subject_label }}
+                            </p>
+                            @if ($log->reason)
+                                <p class="mt-0.5 line-clamp-2 text-sm text-muted">Alasan: {{ $log->reason }}</p>
+                            @endif
+                            <p class="mt-0.5 text-xs text-muted">{{ $log->admin?->name ?? 'Admin dihapus' }} · {{ $ago($log->created_at) }}</p>
+                        </div>
+                    </li>
+                @endforeach
+            </ol>
+        @endif
     </x-card>
 @endsection

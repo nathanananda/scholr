@@ -2,6 +2,8 @@
     Dialog modal (design.md §9). Tutup dengan Esc, klik latar, atau tombol tutup. Fokus terkunci di dalam.
     Buka : $dispatch('open-modal', 'nama-modal')
     Tutup: $dispatch('close-modal', 'nama-modal')
+    show : true untuk langsung terbuka saat halaman dimuat, mis. form di dalamnya gagal validasi
+           (<x-modal name="tolak" title="..." :show="$errors->has('note')">)
     Contoh:
     <x-button type="button" variant="danger" x-data x-on:click="$dispatch('open-modal', 'hapus-beasiswa')">Hapus</x-button>
     <x-modal name="hapus-beasiswa" title="Hapus beasiswa ini?">
@@ -12,7 +14,7 @@
         </x-slot:footer>
     </x-modal>
 --}}
-@props(['name', 'title', 'size' => 'md'])
+@props(['name', 'title', 'size' => 'md', 'show' => false])
 
 @php
     $sizes = ['sm' => 'max-w-md', 'md' => 'max-w-lg', 'lg' => 'max-w-2xl'];
@@ -43,6 +45,7 @@
             else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
         },
     }"
+    @if ($show) x-init="$nextTick(() => show())" @endif
     x-on:open-modal.window="$event.detail === @js($name) && show()"
     x-on:close-modal.window="$event.detail === @js($name) && close()"
     x-on:keydown.escape.window="open && close()">

@@ -55,7 +55,7 @@
                 </div>
             @endif
             <div>
-                <h1 class="font-display text-xl font-bold text-slate-800">{{ $profile->organization_name ?? '—' }}</h1>
+                <h1 class="font-display text-xl font-bold text-slate-800">{{ $profile->organization_name ?? '-' }}</h1>
                 <p class="text-slate-400 text-sm mt-0.5">{{ $profile->user->email }}</p>
             </div>
         </div>
@@ -148,7 +148,7 @@
                 <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 text-sm">
                     <div>
                         <p class="text-xs text-slate-400 mb-0.5">Nama Organisasi</p>
-                        <p class="font-semibold text-slate-800">{{ $profile->organization_name ?? '—' }}</p>
+                        <p class="font-semibold text-slate-800">{{ $profile->organization_name ?? '-' }}</p>
                     </div>
                     <div>
                         <p class="text-xs text-slate-400 mb-0.5">Tipe Organisasi</p>
@@ -156,11 +156,11 @@
                     </div>
                     <div>
                         <p class="text-xs text-slate-400 mb-0.5">NPWP</p>
-                        <p class="font-semibold text-slate-800">{{ $profile->npwp ?? '—' }}</p>
+                        <p class="font-semibold text-slate-800">{{ $profile->npwp ?? '-' }}</p>
                     </div>
                     <div>
                         <p class="text-xs text-slate-400 mb-0.5">Nomor Telepon</p>
-                        <p class="font-semibold text-slate-800">{{ $profile->phone ?? '—' }}</p>
+                        <p class="font-semibold text-slate-800">{{ $profile->phone ?? '-' }}</p>
                     </div>
                     <div>
                         <p class="text-xs text-slate-400 mb-0.5">Website</p>
@@ -168,12 +168,12 @@
                             <a href="{{ $profile->website }}" target="_blank"
                                 class="font-semibold text-teal-600 hover:underline">{{ $profile->website }}</a>
                         @else
-                            <p class="font-semibold text-slate-800">—</p>
+                            <p class="font-semibold text-slate-800">-</p>
                         @endif
                     </div>
                     <div class="sm:col-span-2">
                         <p class="text-xs text-slate-400 mb-0.5">Alamat</p>
-                        <p class="font-semibold text-slate-800">{{ $profile->address ?? '—' }}</p>
+                        <p class="font-semibold text-slate-800">{{ $profile->address ?? '-' }}</p>
                     </div>
                 </div>
             </div>
@@ -186,43 +186,43 @@
                 <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 text-sm">
                     <div>
                         <p class="text-xs text-slate-400 mb-0.5">Nama PIC</p>
-                        <p class="font-semibold text-slate-800">{{ $profile->pic_name ?? '—' }}</p>
+                        <p class="font-semibold text-slate-800">{{ $profile->pic_name ?? '-' }}</p>
                     </div>
                     <div>
                         <p class="text-xs text-slate-400 mb-0.5">Nomor HP PIC</p>
-                        <p class="font-semibold text-slate-800">{{ $profile->pic_phone ?? '—' }}</p>
+                        <p class="font-semibold text-slate-800">{{ $profile->pic_phone ?? '-' }}</p>
                     </div>
                 </div>
             </div>
 
             {{-- ===== Action Panel ===== --}}
-            @if ($profile->verification_status !== 'verified')
-                <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-                    <div class="px-5 py-4 border-b border-slate-100">
-                        <h2 class="font-display font-bold text-slate-800">Keputusan Verifikasi</h2>
-                        <p class="text-slate-400 text-xs mt-0.5">Pilih untuk menyetujui atau menolak akun penyalur ini.</p>
+            {{-- Keputusan hanya untuk profil pending. Profil ditolak kembali ke pending saat penyalur mengajukan ulang. --}}
+            @if ($profile->verification_status === 'pending')
+                {{-- Checklist wajib lengkap sebelum verifikasi (docs/admin.md §2.1, PenyalurProfile::CHECKLIST). --}}
+                <x-card title="Keputusan verifikasi"
+                    description="Cek setiap poin di bawah dari data dan dokumen di halaman ini. Semua poin harus dicentang sebelum lembaga ini bisa diverifikasi.">
+                    <form id="form-verifikasi" method="POST" action="{{ route('admin.verifikasi-penyalur.approve', $profile->id) }}">
+                        @csrf
+                        <fieldset>
+                            <legend class="sr-only">Checklist verifikasi</legend>
+                            <div class="divide-y divide-line">
+                                @foreach (\App\Models\PenyalurProfile::CHECKLIST as $key => $label)
+                                    <x-checkbox :name="'checklist[' . $key . ']'" :checked="old('checklist.' . $key)">{{ $label }}</x-checkbox>
+                                @endforeach
+                            </div>
+                        </fieldset>
+                    </form>
+
+                    <div class="mt-5 flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+                        <x-button type="button" variant="secondary" x-data x-on:click="$dispatch('open-modal', 'tolak-penyalur')">
+                            Tolak dengan alasan
+                        </x-button>
+                        <x-button form="form-verifikasi" data-loading-text="Memverifikasi…">
+                            Verifikasi lembaga ini
+                        </x-button>
                     </div>
-                    <div class="p-5 flex flex-col sm:flex-row gap-3">
-
-                        {{-- Approve --}}
-                        <form action="{{ route('admin.verifikasi-penyalur.approve', $profile->id) }}" method="POST"
-                            onsubmit="return confirm('Yakin ingin memverifikasi akun {{ addslashes($profile->organization_name) }}?')">
-                            @csrf
-                            <button type="submit"
-                                class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-6 py-2.5 rounded-xl transition-colors shadow-sm shadow-emerald-100">
-                                <i class="fa-solid fa-circle-check"></i> Verifikasi Akun
-                            </button>
-                        </form>
-
-                        {{-- Reject (buka modal) --}}
-                        <button type="button" onclick="document.getElementById('modal-reject').classList.remove('hidden')"
-                            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold px-6 py-2.5 rounded-xl transition-colors border border-red-200">
-                            <i class="fa-solid fa-circle-xmark"></i> Tolak Akun
-                        </button>
-
-                    </div>
-                </div>
-            @else
+                </x-card>
+            @elseif ($profile->verification_status === 'verified')
                 <div class="bg-emerald-50 border border-emerald-200 rounded-2xl px-5 py-4 flex items-center gap-3">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-lg flex-shrink-0"></i>
                     <div>
@@ -236,54 +236,19 @@
         </div>
     </div>
 
-    {{-- Modal Reject --}}
-    <div id="modal-reject"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-6">
-            <div class="flex items-center gap-3 mb-4">
-                <div class="w-10 h-10 bg-red-50 rounded-xl flex items-center justify-center flex-shrink-0">
-                    <i class="fa-solid fa-circle-xmark text-red-500 text-lg"></i>
-                </div>
-                <div>
-                    <h3 class="font-display font-bold text-slate-800">Tolak Akun</h3>
-                    <p class="text-slate-400 text-xs">{{ $profile->organization_name }}</p>
-                </div>
-            </div>
-
-            <form action="{{ route('admin.verifikasi-penyalur.reject', $profile->id) }}" method="POST">
+    @if ($profile->verification_status === 'pending')
+        <x-modal name="tolak-penyalur" :title="'Tolak ' . $profile->organization_name . '?'"
+            :show="$errors->has('verification_note')">
+            <form method="POST" action="{{ route('admin.verifikasi-penyalur.reject', $profile->id) }}">
                 @csrf
-                <div class="mb-4">
-                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">
-                        Catatan Penolakan <span class="text-red-500">*</span>
-                    </label>
-                    <textarea name="verification_note" rows="4" required
-                        placeholder="Jelaskan alasan penolakan agar penyalur dapat memperbaiki datanya. Contoh: Data NPWP tidak valid, mohon upload ulang dokumen KTP yang lebih jelas."
-                        class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-transparent resize-none"></textarea>
-                    @error('verification_note')
-                        <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
-                    @enderror
-                </div>
-                <div class="flex gap-3 justify-end">
-                    <button type="button" onclick="document.getElementById('modal-reject').classList.add('hidden')"
-                        class="px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">
-                        Batal
-                    </button>
-                    <button type="submit"
-                        class="px-5 py-2.5 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-xl transition-colors">
-                        Konfirmasi Tolak
-                    </button>
+                <p class="mb-4 text-sm">Penyalur bakal dapat alasan ini lewat notifikasi dan email, lalu bisa memperbaiki data dan mengajukan ulang.</p>
+                <x-textarea name="verification_note" label="Alasan penolakan" rows="4" required
+                    hint="Tulis yang spesifik, mis. foto KTP penanggung jawab buram, upload ulang yang lebih jelas.">{{ old('verification_note') }}</x-textarea>
+                <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <x-button type="button" variant="secondary" x-on:click="close()">Batal</x-button>
+                    <x-button variant="danger" data-loading-text="Menolak…">Tolak penyalur ini</x-button>
                 </div>
             </form>
-        </div>
-    </div>
-
-@endsection
-
-@section('script')
-    <script>
-        // Close modal on backdrop click
-        document.getElementById('modal-reject').addEventListener('click', function(e) {
-            if (e.target === this) this.classList.add('hidden');
-        });
-    </script>
+        </x-modal>
+    @endif
 @endsection

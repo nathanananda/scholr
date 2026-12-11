@@ -32,6 +32,10 @@ class CriteriaPenyalurController extends Controller
     {
         $this->authorizeOwner($scholarship);
 
+        if ($scholarship->isSuspended()) {
+            return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
+
         $criteriaInput = $request->input('criteria', []);
 
         $totalWeight = collect($criteriaInput)->sum(fn($c) => floatval($c['weight'] ?? 0));
@@ -100,6 +104,10 @@ class CriteriaPenyalurController extends Controller
     public function storeDocuments(Request $request, Scholarships $scholarship)
     {
         $this->authorizeOwner($scholarship);
+
+        if ($scholarship->isSuspended()) {
+            return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
 
         $documentsInput = $request->input('documents', []);
 

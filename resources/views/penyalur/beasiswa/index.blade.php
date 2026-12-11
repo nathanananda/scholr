@@ -96,6 +96,13 @@
                                         'border' => 'border-gray-200',
                                         'dot' => 'bg-gray-400',
                                     ],
+                                    'Ditangguhkan' => [
+                                        'label' => 'Ditangguhkan admin',
+                                        'bg' => 'bg-danger-soft',
+                                        'text' => 'text-danger',
+                                        'border' => 'border-danger-soft',
+                                        'dot' => 'bg-danger',
+                                    ],
                                     default => [
                                         'label' => $scholarship->status,
                                         'bg' => 'bg-gray-100',
@@ -104,6 +111,12 @@
                                         'dot' => 'bg-gray-400',
                                     ],
                                 };
+                                // Draft yang sedang/pernah direview admin (mode moderasi "sebelum tayang").
+                                if ($scholarship->status === 'Draft' && $scholarship->review_status === 'menunggu') {
+                                    $statusBadge = ['label' => 'Menunggu review', 'bg' => 'bg-info-soft', 'text' => 'text-info', 'border' => 'border-info-soft', 'dot' => 'bg-info'];
+                                } elseif ($scholarship->status === 'Draft' && $scholarship->review_status === 'ditolak') {
+                                    $statusBadge = ['label' => 'Perlu diperbaiki', 'bg' => 'bg-warning-soft', 'text' => 'text-warning', 'border' => 'border-warning-soft', 'dot' => 'bg-warning'];
+                                }
                             @endphp
 
                             <tr class="hover:bg-gray-50 transition duration-150">

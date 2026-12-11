@@ -1,6 +1,6 @@
 {{--
     Chip status dari nilai enum database (pemetaan di design.md §2.4).
-    type  : application | document | scholarship | verification
+    type  : application | document | scholarship | verification | report
     status: nilai mentah dari database, mis. 'under_review'
     Contoh: <x-status-chip type="application" :status="$application->status" />
 --}}
@@ -25,11 +25,18 @@
             'Aktif' => ['Buka', 'success', null],
             'Seleksi' => ['Seleksi', 'warning', null],
             'Selesai' => ['Selesai', 'neutral', null],
+            'Ditangguhkan' => ['Ditangguhkan', 'danger', 'pause_circle'],
         ],
         'verification' => [
             'pending' => ['Menunggu verifikasi', 'warning', null],
             'verified' => ['Terverifikasi', 'success', 'check_circle'],
             'rejected' => ['Ditolak', 'danger', 'error'],
+        ],
+        'report' => [
+            'baru' => ['Baru', 'info', null],
+            'diproses' => ['Diproses', 'warning', null],
+            'selesai' => ['Selesai', 'success', 'check_circle'],
+            'ditolak' => ['Ditolak', 'neutral', null],
         ],
     ];
 

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Notification;
+use App\Models\AdminActivityLog;
 use App\Models\PenyalurProfile;
+use App\Support\AdminNotice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class VerifikasiAdminController extends Controller
 {
@@ -17,17 +19,18 @@ class VerifikasiAdminController extends Controller
     {
         $status = $request->get('status', 'pending');
 
-        $profiles = PenyalurProfile::with('user')
-            ->when($status !== 'all', fn($q) => $q->where('verification_status', $status))
+        $profiles = PenyalurProfile::siapDiverifikasi()
+            ->with('user')
+            ->when($status !== 'all', fn ($q) => $q->where('verification_status', $status))
             ->orderByRaw("FIELD(verification_status, 'pending', 'rejected', 'verified')")
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
 
         $counts = [
-            'pending'  => PenyalurProfile::where('verification_status', 'pending')->count(),
-            'verified' => PenyalurProfile::where('verification_status', 'verified')->count(),
-            'rejected' => PenyalurProfile::where('verification_status', 'rejected')->count(),
+            'pending' => PenyalurProfile::siapDiverifikasi()->where('verification_status', 'pending')->count(),
+            'verified' => PenyalurProfile::siapDiverifikasi()->where('verification_status', 'verified')->count(),
+            'rejected' => PenyalurProfile::siapDiverifikasi()->where('verification_status', 'rejected')->count(),
         ];
 
         return view('admin.verifikasi.index', compact('profiles', 'counts', 'status'));
@@ -38,65 +41,107 @@ class VerifikasiAdminController extends Controller
      */
     public function show($id)
     {
-        $profile = PenyalurProfile::with('user')->findOrFail($id);
+        $profile = PenyalurProfile::siapDiverifikasi()->with('user')->findOrFail($id);
+
         return view('admin.verifikasi.show', compact('profile'));
     }
 
     /**
-     * Approve penyalur.
+     * Approve penyalur. Semua poin checklist wajib dicentang (docs/admin.md §2.1).
      */
-    public function approve($id)
+    public function approve(Request $request, $id)
     {
-        $profile = PenyalurProfile::with('user')->findOrFail($id);
+        $profile = PenyalurProfile::siapDiverifikasi()->with('user')->findOrFail($id);
 
-        $profile->update([
-            'verification_status' => 'verified',
-            'verification_note'   => null,
-            'verified_at'         => now(),
-            'verified_by'         => Auth::id(),
-        ]);
+        if ($profile->verification_status !== 'pending') {
+            return $this->alreadyDecided($profile);
+        }
 
-        Notification::create([
-            'user_id' => $profile->user_id,
-            'type'    => 'account_verified',
-            'title'   => 'Akun Terverifikasi',
-            'body' => 'Akun Anda telah diverifikasi. Mulai buat beasiswa!',
-            'data'    => json_encode([]),
-        ]);
+        $rules = [];
+        $messages = [];
+        foreach (PenyalurProfile::CHECKLIST as $key => $label) {
+            $rules["checklist.{$key}"] = 'accepted';
+            $messages["checklist.{$key}.accepted"] = 'Centang poin ini dulu sebelum memverifikasi.';
+        }
+        $request->validate($rules, $messages);
+
+        DB::transaction(function () use ($profile) {
+            $profile->update([
+                'verification_status' => 'verified',
+                'verification_note' => null,
+                'verification_checklist' => array_fill_keys(array_keys(PenyalurProfile::CHECKLIST), true),
+                'verified_at' => now(),
+                'verified_by' => Auth::id(),
+            ]);
+
+            AdminActivityLog::record('verifikasi.setujui', 'penyalur', $profile->id, $profile->organization_name);
+
+            AdminNotice::send(
+                $profile->user,
+                'account_verified',
+                'Lembagamu sudah terverifikasi',
+                "{$profile->organization_name} sudah dicek admin Scholr. Sekarang kamu bisa membuat dan membuka beasiswa.",
+                actionUrl: route('penyalur.beasiswa.create'),
+                actionLabel: 'Buat beasiswa pertama',
+            );
+        });
 
         return redirect()->route('admin.verifikasi-penyalur.index')
-            ->with('success', "Akun {$profile->organization_name} berhasil diverifikasi.");
+            ->with('success', "{$profile->organization_name} berhasil diverifikasi.");
     }
 
     /**
-     * Reject penyalur dengan catatan.
+     * Tolak penyalur dengan catatan. Alasan wajib, karena penyalur perlu tahu apa yang diperbaiki.
      */
     public function reject(Request $request, $id)
     {
         $request->validate([
             'verification_note' => 'required|string|max:1000',
         ], [
-            'verification_note.required' => 'Catatan penolakan wajib diisi.',
+            'verification_note.required' => 'Tulis alasan penolakannya, supaya penyalur tahu apa yang harus diperbaiki.',
         ]);
 
-        $profile = PenyalurProfile::with('user')->findOrFail($id);
+        $profile = PenyalurProfile::siapDiverifikasi()->with('user')->findOrFail($id);
 
-        $profile->update([
-            'verification_status' => 'rejected',
-            'verification_note'   => $request->verification_note,
-            'verified_at'         => null,
-            'verified_by'         => Auth::id(),
-        ]);
+        if ($profile->verification_status !== 'pending') {
+            return $this->alreadyDecided($profile);
+        }
 
-        Notification::create([
-            'user_id' => $profile->user_id,
-            'type'    => 'account_rejected',
-            'title'   => 'Akun Ditolak',
-            'body' => 'Akun ditolak. Lihat catatan dan perbaiki data.',
-            'data'    => json_encode(['note' => $request->verification_note]),
-        ]);
+        DB::transaction(function () use ($request, $profile) {
+            $profile->update([
+                'verification_status' => 'rejected',
+                'verification_note' => $request->verification_note,
+                'verification_checklist' => null,
+                'verified_at' => null,
+                'verified_by' => Auth::id(),
+            ]);
+
+            AdminActivityLog::record('verifikasi.tolak', 'penyalur', $profile->id, $profile->organization_name, $request->verification_note);
+
+            AdminNotice::send(
+                $profile->user,
+                'account_rejected',
+                'Data lembagamu perlu diperbaiki',
+                'Admin Scholr belum bisa memverifikasi lembagamu. Perbaiki datanya sesuai alasan di bawah, lalu simpan profil untuk mengajukan ulang.',
+                reason: $request->verification_note,
+                actionUrl: route('penyalur.profile'),
+                actionLabel: 'Perbaiki profil lembaga',
+            );
+        });
 
         return redirect()->route('admin.verifikasi-penyalur.index')
-            ->with('error', "Akun {$profile->organization_name} ditolak.");
+            ->with('info', "{$profile->organization_name} ditolak. Penyalur sudah diberi tahu alasannya.");
+    }
+
+    /**
+     * Profil yang sudah diputuskan tidak diubah lagi dari sini, mis. karena tombol diklik dua kali
+     * atau admin lain sudah memprosesnya lebih dulu.
+     */
+    private function alreadyDecided(PenyalurProfile $profile)
+    {
+        $decision = $profile->verification_status === 'verified' ? 'diverifikasi' : 'ditolak';
+
+        return redirect()->route('admin.verifikasi-penyalur.show', $profile->id)
+            ->with('info', "{$profile->organization_name} sudah {$decision} sebelumnya, jadi tidak ada yang diubah.");
     }
 }

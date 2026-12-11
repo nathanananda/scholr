@@ -96,6 +96,10 @@ Semua pasangan teks/latar sudah dicek kontras ≥ 4,5:1.
 | | `Aktif` | Buka | success |
 | | `Seleksi` | Seleksi | warning |
 | | `Selesai` | Selesai | neutral |
+| | `Ditangguhkan` | Ditangguhkan | danger (+ ikon `pause_circle`) |
+| `users.status` | `active` / `suspended` | Aktif / Di-suspend | success / danger (+ ikon `block`) |
+| `reports.status` | `baru` / `diproses` / `selesai` / `ditolak` | Baru / Diproses / Selesai / Ditolak | info / warning / success (+ ikon) / neutral |
+| `scholarships.review_status` (hanya saat `Draft`) | `menunggu` / `ditolak` | Menunggu review / Perlu diperbaiki | info / warning |
 | `penyalur_profile.verification_status` | `pending` / `verified` / `rejected` | Menunggu verifikasi / Terverifikasi / Ditolak | warning / success / danger |
 
 Status **tidak boleh** dibedakan hanya dengan warna: chip selalu berisi label teks (dan ikon untuk accepted/rejected).
@@ -238,8 +242,10 @@ Desktop (≥ 1024px)
 | Beranda | Lamaran yang sedang berjalan | Kartu "Lamaran aktif" dengan stepper Jalur Lamaran + langkah berikutnya. Di bawahnya beasiswa yang deadline-nya dekat. Kalau belum ada lamaran: empty state + "Cari beasiswa". |
 | Daftar beasiswa | Pencarian | Search + chip filter (jenjang, sedang buka). Grid kartu beasiswa: nama lembaga, nama beasiswa, nilai manfaat, **deadline paling menonjol** (chip `sun` bila ≤ 7 hari). |
 | Detail beasiswa | Tombol "Lamar beasiswa ini" | Desktop dua kolom: konten di kiri (deskripsi, kriteria, dokumen, FAQ), kartu ringkasan sticky di kanan (manfaat, kuota, periode, tombol). Mobile: tombol jadi **sticky bar di bawah**. |
+| Tanda penyalur terverifikasi | (bukan titik fokus) | Muncul di samping nama lembaga hanya kalau `verification_status = verified`. Di kartu daftar beasiswa: ikon `verified` warna `primary` + teks untuk pembaca layar (ruangnya sempit). Di detail beasiswa: `x-chip tone="success" icon="verified"` "Penyalur terverifikasi". Alasan: pelamar perlu tahu lembaganya sudah dicek admin sebelum menyerahkan data pribadi. |
 | Form lamaran | Tombol kirim | Dibagi per bagian (Data kriteria, Dokumen, Konfirmasi) dengan indikator progres. Upload menampilkan nama file, ukuran, dan format yang diterima sebelum dipilih. |
 | Detail lamaran | Langkah berikutnya | Stepper di atas, lalu daftar dokumen beserta status. Dokumen ditolak menampilkan catatan penyalur + tombol "Upload ulang". |
+| Laporan & bantuan (penerima & penyalur) | "Buat laporan" | List laporan milik sendiri + status chip. Buat laporan dua langkah: pilih jenis (kartu dikelompokkan: laporkan masalah, banding, masukan) lalu form (objek, cerita, bukti). Detail: thread kronologis, balasan admin berlatar `primary-soft`, catatan sistem satu baris dengan ikon. Tautan "Laporkan beasiswa ini" ditaruh di akhir detail beasiswa, kecil dan tidak bersaing dengan tombol lamar. Kalimat "Identitasmu tidak ditampilkan ke pihak yang kamu laporkan" wajib ada di form laporan, supaya pelamar berani melapor. |
 
 ### Penyalur
 | Halaman | Titik fokus | Pola |
@@ -254,12 +260,28 @@ Desktop (≥ 1024px)
 ### Admin
 | Halaman | Titik fokus | Pola |
 |---|---|---|
-| Dashboard | Antrian verifikasi | Jumlah penyalur menunggu verifikasi + link ke antrian. (Halaman ini sekarang kosong, jadi harus diisi.) |
+| Dashboard | Antrian verifikasi | Jumlah penyalur menunggu verifikasi + link ke antrian, beasiswa yang baru tayang, ringkasan platform. **Hanya data asli**: bagian untuk fitur yang belum dibangun tidak ditampilkan sama sekali (bukan diisi data contoh). |
 | Verifikasi (list/detail) | Approve / tolak | Tabel antrian, detail profil lembaga + dokumen, tolak wajib isi alasan. |
+| Beasiswa (list) | Pencarian | Form filter GET (cari nama beasiswa/lembaga + status) di atas tabel: nama + lembaga, status chip, periode, jumlah pelamar. Read-only, admin tidak mengubah beasiswa penyalur. |
+| Detail beasiswa | Isi beasiswa | Dua kolom: kiri isi (tentang, kriteria SPK + bobot, dokumen syarat), kanan ringkasan (status, jadwal, kuota, jumlah pelamar per status, data penyalur). Tombol "Lihat hasil seleksi" hanya muncul kalau SPK sudah pernah dijalankan. |
+| Verifikasi (detail) · keputusan | Tombol "Verifikasi lembaga ini" | Kartu berisi checklist (`x-checkbox`, poin dari `PenyalurProfile::CHECKLIST`). Semua poin wajib dicentang, error tampil di bawah poin yang kosong. Tolak lewat `x-modal` dengan alasan wajib. |
+| Tindakan moderasi (tangguhkan, suspend, pulihkan, aktifkan) | (bukan titik fokus) | Selalu di kartu samping, bukan di header halaman, supaya tidak bersaing dengan aksi utama. Tombol `danger` membuka `x-modal` yang menjelaskan dampaknya (siapa yang diberi tahu, apa yang ikut terkunci) + alasan wajib. Memulihkan/mengaktifkan memakai `secondary` dengan catatan opsional. |
+| Akun (list/detail) | Pencarian / status akun | List: form filter (cari, role, status) + tabel; yang di-suspend tampil paling atas. Detail: kiri beasiswa (penyalur) atau lamaran (penerima) + riwayat tindakan admin, kanan status akun + tombol moderasi + data lembaga. |
+| Log aktivitas | Daftar tindakan | Form filter (cari objek, tindakan, admin bila lebih dari satu) + daftar kronologis: ikon aksi, nama aksi, link ke objek, alasan, admin, waktu. Read-only. |
+| Laporan (list/detail) | Laporan yang menunggu | List: filter (cari, status, jenis), urutan mendesak lalu terlama. Chip `danger` "Mendesak" untuk dugaan pungutan biaya/dokumen palsu, chip `warning` "Menunggu balasanmu" bila pesan terakhir dari pelapor. Detail: kiri thread + form balas, kanan kartu Status, Tindakan (hanya yang relevan dengan kategori), Pelapor, Yang dilaporkan. Form tindakan dari laporan mengingatkan admin agar tidak menyebut nama pelapor. |
+| Antrian review | Beasiswa terlama | List beasiswa menunggu review, tombol "Review" membuka detail beasiswa admin. Keputusan ada di kartu samping detail beasiswa ("Setujui dan tayangkan" / "Minta penyalur memperbaiki" dengan catatan wajib). |
+| Pengaturan | Mode moderasi | Dua `x-radio-card` yang menjelaskan akibat tiap mode, plus jumlah penyalur wajib review dan antrian saat ini. |
+| Hasil seleksi (read-only) | Tabel peringkat | Untuk menjawab keluhan "seleksinya tidak adil" dengan data. Tabel peringkat SAW + SMART + selisih, lalu tab **SAW · SMART** berisi rincian per kriteria (nilai mentah dan nilai terbobot). Tanpa checkbox dan tanpa tombol tetapkan. |
 
 ### Auth (login & register)
 Desktop dua kolom: **panel informasi `ink` di kiri dengan porsi besar** (sisa lebar layar), **form di kanan dengan lebar tetap** (520px, 560px di layar ≥ 1280px), karena form auth isinya sedikit. Wordmark ada di pojok kiri atas panel. Panel setinggi layar dan menempel saat scroll; isinya: kalimat nilai Scholr, lalu contoh kartu lamaran (stepper bergerak) bersebelahan dengan satu testimoni, lalu tiga angka hitung naik (dummy dari `LandingContent`). Mobile: hanya form, wordmark pindah ke header form.
 Di atas form ada tombol **"Masuk/Daftar dengan Google"** (`<x-google-button>`, logo asli dari `public/images/google-g.svg`) dan pemisah "atau pakai email". Fungsinya belum dibuat: saat diklik, tombol hanya menampilkan pesan bahwa fitur ini belum tersedia, jadi tidak ada tombol mati yang diam saja. Register memilih role lewat dua kartu pilihan besar ("Aku cari beasiswa" / "Aku mau menyalurkan beasiswa").
+Banding suspend akun (`/banding-akun`) memakai layout auth yang sama: judul, alasan suspend, thread banding (tanpa tautan unduh lampiran karena pemiliknya tidak login), lalu form. Halaman masuk menampilkan `x-alert warning` berisi tautan banding hanya setelah password akun yang di-suspend terbukti benar.
+
+### Publik
+| Halaman | Pola |
+|---|---|
+| Aturan beasiswa (`/aturan-beasiswa`) | Satu kolom sempit (max 3xl), daftar bernomor: judul aturan + satu kalimat penjelasan, lalu kotak "Kalau aturan ini dilanggar". Ditautkan dari footer landing, kartu review, dan modal tangguhkan. |
 
 ---
 
@@ -271,7 +293,7 @@ Semua komponen reusable ada di **satu folder: `resources/views/components/`** da
 | Komponen | Pakai untuk | Contoh singkat |
 |---|---|---|
 | `x-button` | Semua tombol & link berbentuk tombol. Varian `primary`, `secondary`, `ghost`, `danger`, `sun`, `outline-light` (di atas `ink`). Ukuran `md` (44px) / `lg` (48px). Ada `href` = `<a>`, tanpa `href` = `<button type="submit">`. | `<x-button :href="route('register')">Daftar</x-button>` |
-| `x-text-link` | Link di dalam kalimat | `<x-text-link :href="route('login')">Masuk</x-text-link>` |
+| `x-text-link` | Link di dalam kalimat. Kalau berada di tengah kalimat atau di dalam `x-alert`, tambahkan `class="underline"`: warnanya saja tidak cukup membedakan link dari teks di sekitarnya | `<x-text-link :href="route('login')">Masuk</x-text-link>` |
 | `x-icon` | Ikon Material Symbols Rounded, selalu `aria-hidden` | `<x-icon name="event" size="16" />` |
 | `x-wordmark` | Logo teks "Scholr" sementara | `<x-wordmark light />` |
 | `x-avatar` | Avatar inisial (`sm`/`md`/`lg`) | `<x-avatar :name="$user->name" size="sm" />` |
@@ -280,7 +302,7 @@ Semua komponen reusable ada di **satu folder: `resources/views/components/`** da
 | Komponen | Pakai untuk | Contoh singkat |
 |---|---|---|
 | `x-chip` | Label kecil, tone `success` `warning` `danger` `info` `neutral` `primary` `sun` | `<x-chip tone="sun" icon="event">Tutup 3 hari lagi</x-chip>` |
-| `x-status-chip` | Status dari enum database (pemetaan §2.4). `type`: `application` `document` `scholarship` `verification` | `<x-status-chip type="document" :status="$doc->status" />` |
+| `x-status-chip` | Status dari enum database (pemetaan §2.4). `type`: `application` `document` `scholarship` `verification` `report` | `<x-status-chip type="document" :status="$doc->status" />` |
 | `x-alert` | Pesan inline di halaman (`success` `info` `warning` `danger`) | `<x-alert tone="warning" title="SPK belum bisa dijalankan">...</x-alert>` |
 | `x-toast` | Flash session (`success`, `info`, `error`). Pasang **sekali** di layout aplikasi | `<x-toast />` |
 | `x-empty-state` | Data kosong: judul + alasan + aksi | `<x-empty-state title="..." icon="school">...<x-slot:action>...</x-slot:action></x-empty-state>` |
@@ -298,6 +320,7 @@ Semua komponen reusable ada di **satu folder: `resources/views/components/`** da
 | `x-textarea` | Teks panjang | `<x-textarea name="note" label="Catatan">{{ old('note') }}</x-textarea>` |
 | `x-file-upload` | Upload satu file, klik atau seret. Menampilkan format & ukuran maksimal | `<x-file-upload name="documents[3]" label="KTM" :formats="['pdf','jpg']" :max-kb="2048" />` |
 | `x-radio-card` | Pilihan besar berbentuk kartu (dibungkus `<fieldset>`) | `<x-radio-card name="role" value="penerima" title="Aku cari beasiswa" />` |
+| `x-checkbox` | Checkbox dengan label yang bisa diklik (target 44px), hint, error inline. Untuk checklist, dibungkus `<fieldset>` | `<x-checkbox name="checklist[ktp_pj]" :checked="old('checklist.ktp_pj')">KTP terbaca</x-checkbox>` |
 | `x-input-message` | Hint & error di bawah field (dipakai internal; pakai langsung untuk error grup seperti radio) | `<x-input-message id="role" :error="$errors->first('role')" />` |
 
 Semua field: label selalu terlihat, border `line-strong`, tinggi 44px, teks 16px (mencegah zoom otomatis di iOS), error terhubung lewat `aria-describedby`. Nama array seperti `documents[3]` otomatis dicocokkan dengan error `documents.3`.
@@ -309,7 +332,7 @@ Semua field: label selalu terlihat, border `line-strong`, tinggi 44px, teks 16px
 | `x-card` | Wadah putih ber-border tanpa shadow. Opsional `title`, `description`, slot `actions`, `padding="none"` | `<x-card title="Dokumen syarat">...</x-card>` |
 | `x-table` | Tabel data dengan scroll horizontal di dalam kontainer. Wajib `caption`. Slot `head` + baris | `<x-table caption="Daftar pelamar"><x-slot:head>...</x-slot:head>...</x-table>` |
 | `x-tabs` + `x-tab-panel` | Tab yang bisa dipakai keyboard (panah, Home, End) | `<x-tabs :tabs="['saw' => 'SAW', 'smart' => 'SMART']">...</x-tabs>` |
-| `x-modal` | Dialog. Buka `$dispatch('open-modal', 'nama')`, tutup Esc/latar/tombol, fokus terkunci | `<x-modal name="hapus" title="Hapus beasiswa ini?">...</x-modal>` |
+| `x-modal` | Dialog. Buka `$dispatch('open-modal', 'nama')`, tutup Esc/latar/tombol, fokus terkunci. `:show="true"` membuka modal saat halaman dimuat, dipakai agar form di dalam modal yang gagal validasi langsung terlihat lagi | `<x-modal name="hapus" title="Hapus beasiswa ini?" :show="$errors->has('note')">...</x-modal>` |
 
 ### Bagian dari `layouts/app`
 Sidebar (bisa diciutkan, jadi drawer di bawah 1024px), topbar, panel notifikasi, toast, dan skeleton pindah halaman sudah terpasang di `resources/views/layouts/app.blade.php`. Menu per role diatur di `App\View\Composers\SidebarComposer` (hanya halaman yang sudah ada). Bottom navigation penerima dibuat saat halaman penerima dimigrasi.
@@ -331,7 +354,7 @@ Setiap tampilan yang menampilkan data harus punya:
 |---|---|
 | Pindah halaman di dalam aplikasi (klik menu/link, submit form `GET` seperti filter & pencarian) | Area konten langsung diganti `<x-page-skeleton />` (sudah otomatis di `layouts/app`). Muncul setelah 150ms supaya tidak berkedip di koneksi cepat. |
 | Bagian yang dimuat lewat JavaScript (fetch/Alpine) | Skeleton seukuran bagian itu, dibuat dari `<x-skeleton />`, sampai data datang. Kalau gagal, ganti dengan pesan error + tombol coba lagi. |
-| Submit form `POST` (simpan, kirim, approve) | Bukan skeleton: tombol submit masuk status loading (spinner/teks "Menyimpan…") dan dikunci. |
+| Submit form `POST` (simpan, kirim, approve) | Bukan skeleton: tombol submit masuk status loading (spinner/teks "Menyimpan…") dan dikunci. Sudah otomatis di `layouts/app` (`resources/js/app.js`): tombol pengirim diberi `aria-busy` lalu dinonaktifkan, sekaligus mencegah kirim dua kali. Teksnya diganti kalau tombol punya `data-loading-text="Menyimpan…"`. |
 
 Aturan bentuk:
 - Skeleton meniru tata letak konten aslinya: jumlah kolom, tinggi baris, dan posisi tombol kira-kira sama, supaya saat konten muncul layout tidak melompat.
@@ -408,6 +431,7 @@ Scrollbar dibuat ramping (6px) di seluruh aplikasi: thumb `line-strong` (kontras
 - Token di `resources/css/app.css` lewat `@theme` (Tailwind v4): warna, font, radius, shadow. Hapus `cdn.tailwindcss.com` dan semua `<style>` inline di layout.
 - Satu layout `layouts/app.blade.php` + satu `layouts/guest.blade.php` (landing & auth). Hapus `penerima/a.blade.php` dan layout lama setelah migrasi.
 - Komponen di `resources/views/components/`.
+- Email memakai template markdown Laravel (`resources/views/emails/`), isi mengikuti §6: sapa pakai nama, satu paragraf apa yang terjadi, alasan dalam panel, satu tombol yang menyebut aksinya. Tema warna email masih bawaan Laravel; disesuaikan ke token Scholr lewat `php artisan vendor:publish --tag=laravel-mail` saat ada waktu.
 - Alpine.js tetap dipakai untuk interaksi (drawer, dropdown, modal, tab). DataTables boleh dipertahankan untuk tabel besar, tapi gayanya disesuaikan dengan `x-table`.
 - Migrasi bertahap per role: **layout + komponen dulu**, lalu penerima, penyalur, admin, dan terakhir landing/auth.
 

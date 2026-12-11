@@ -132,6 +132,10 @@ class PelamarBeasiswaPenyalurController extends Controller
             $q->where('penyalur_id', Auth::id());
         })->findOrFail($documentId);
 
+        if ($document->application->scholarship->isSuspended()) {
+            return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
+
         $document->update([
             'status'      => 'approved',
             'review_note' => null,
@@ -175,6 +179,10 @@ class PelamarBeasiswaPenyalurController extends Controller
             $q->where('penyalur_id', Auth::id());
         })->findOrFail($documentId);
 
+        if ($document->application->scholarship->isSuspended()) {
+            return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
+
         $document->update([
             'status'      => 'rejected',
             'review_note' => $request->note,
@@ -209,6 +217,10 @@ class PelamarBeasiswaPenyalurController extends Controller
         $scholarship = Scholarships::where('penyalur_id', Auth::id())
             ->with('criteria')
             ->findOrFail($scholarshipId);
+
+        if ($scholarship->isSuspended()) {
+            return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
 
         $applications = Application::where('scholarship_id', $scholarshipId)
             ->where('status', 'under_review')
@@ -340,6 +352,10 @@ class PelamarBeasiswaPenyalurController extends Controller
         $scholarship = Scholarships::where('penyalur_id', Auth::id())
             ->with('criteria')
             ->findOrFail($scholarshipId);
+
+        if ($scholarship->isSuspended()) {
+            return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
 
         // Cek dulu: masih ada nggak pelamar yang statusnya 'submitted' (belum diverifikasi)?
         // Kalau masih ada, perhitungan ditolak — nggak fair kalau ada yang belum dicek dokumennya.
@@ -591,6 +607,10 @@ class PelamarBeasiswaPenyalurController extends Controller
 
         $scholarship = Scholarships::where('penyalur_id', Auth::id())
             ->findOrFail($scholarshipId);
+
+        if ($scholarship->isSuspended()) {
+            return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
 
         $selectedIds = $request->application_ids;
 

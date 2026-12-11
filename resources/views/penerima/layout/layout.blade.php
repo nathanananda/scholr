@@ -12,6 +12,9 @@
         rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
         rel="stylesheet" />
+    {{-- Set ikon untuk komponen <x-icon> (design.md §5). Hapus link Outlined di atas setelah halaman penerima dimigrasi ke layouts/app. --}}
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=block" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
         integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA=="
         crossorigin="anonymous" referrerpolicy="no-referrer" />
@@ -193,6 +196,21 @@
         transition-colors duration-200
         {{ request()->routeIs('penerima.lamaran.index') ? 'text-white' : 'text-teal-800 group-hover:text-white' }}">Status
                     Lamaran</span>
+            </a>
+
+            {{-- Pola menu lama dipertahankan sampai layout ini dimigrasi ke layouts/app (design.md §7). --}}
+            <a href="{{ route('laporan.index') }}"
+                class="group nav-item flex items-center gap-3 rounded-xl px-5 py-3 cursor-pointer
+    transition-all duration-200 ease-out
+    hover:bg-teal-600 hover:shadow-md hover:shadow-teal-100
+    hover:-translate-y-[1px]
+    {{ request()->routeIs('laporan.*') ? 'bg-teal-600 shadow-md shadow-teal-100 -translate-y-[1px]' : '' }}">
+                <i
+                    class="fa-solid fa-flag {{ request()->routeIs('laporan.*') ? 'text-white' : 'text-teal-700 group-hover:text-white' }}"></i>
+                <span
+                    class="nav-label text-sm font-medium
+        transition-colors duration-200
+        {{ request()->routeIs('laporan.*') ? 'text-white' : 'text-teal-800 group-hover:text-white' }}">Laporan & bantuan</span>
             </a>
 
             <a href="{{ route('penerima.profile') }}"

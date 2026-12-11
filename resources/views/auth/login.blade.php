@@ -14,6 +14,13 @@
     <h1 class="text-3xl font-bold tracking-tight text-ink">Masuk ke Scholr</h1>
     <p class="mt-2 text-base text-muted">Selamat datang lagi! Masuk buat lanjut cek beasiswa dan lamaranmu.</p>
 
+    @if (session(\App\Http\Controllers\Auth\BandingAkunController::SESSION_KEY))
+        <x-alert tone="warning" title="Merasa akunmu tidak melanggar aturan?" class="mt-6">
+            Kamu bisa mengajukan banding ke admin Scholr.
+            <x-text-link :href="route('banding-akun.show')" class="underline">Ajukan banding</x-text-link>
+        </x-alert>
+    @endif
+
     <x-google-button class="mt-8">Masuk dengan Google</x-google-button>
 
     <form action="{{ route('login.authenticate') }}" method="POST" novalidate x-data="{ loading: false }"

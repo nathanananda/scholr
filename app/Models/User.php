@@ -23,6 +23,10 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'status',
+        'suspended_reason',
+        'suspended_at',
+        'suspended_by',
     ];
 
     /**
@@ -44,6 +48,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'suspended_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -56,5 +61,30 @@ class User extends Authenticatable
     public function penyalurProfile()
     {
         return $this->hasOne(PenyalurProfile::class, 'user_id');
+    }
+
+    public function scholarships()
+    {
+        return $this->hasMany(Scholarships::class, 'penyalur_id');
+    }
+
+    public function applications()
+    {
+        return $this->hasMany(Application::class, 'user_id');
+    }
+
+    public function reports()
+    {
+        return $this->hasMany(Report::class, 'reporter_id');
+    }
+
+    public function suspendedBy()
+    {
+        return $this->belongsTo(User::class, 'suspended_by');
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->status === 'suspended';
     }
 }

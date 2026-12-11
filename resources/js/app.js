@@ -80,13 +80,36 @@ function initPageSkeleton() {
 
     document.addEventListener('submit', (event) => {
         const form = event.target;
-        if (event.defaultPrevented || form.hasAttribute('data-no-skeleton')) return;
-        if ((form.getAttribute('method') || 'get').toLowerCase() !== 'get') return;
+        if (event.defaultPrevented) return;
+
+        // Form POST: bukan skeleton, tapi tombol submit masuk status loading dan dikunci
+        // supaya tidak terkirim dua kali. Teksnya diganti kalau tombol punya data-loading-text.
+        if ((form.getAttribute('method') || 'get').toLowerCase() !== 'get') {
+            const button = event.submitter;
+            if (!button) return;
+            button.setAttribute('aria-busy', 'true');
+            if (button.dataset.loadingText) {
+                button.dataset.idleHtml = button.innerHTML;
+                button.textContent = button.dataset.loadingText;
+            }
+            // Dikunci setelah event selesai, supaya name/value tombol tetap ikut terkirim.
+            setTimeout(() => { button.disabled = true; }, 0);
+            return;
+        }
+
+        if (form.hasAttribute('data-no-skeleton')) return;
         show();
     });
 
-    // Kembali lewat tombol back (bfcache): pastikan konten terlihat lagi.
-    window.addEventListener('pageshow', reset);
+    // Kembali lewat tombol back (bfcache): pastikan konten terlihat dan tombol bisa dipakai lagi.
+    window.addEventListener('pageshow', () => {
+        reset();
+        document.querySelectorAll('button[aria-busy="true"]').forEach((button) => {
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+            if (button.dataset.idleHtml) button.innerHTML = button.dataset.idleHtml;
+        });
+    });
 }
 
 /*

@@ -30,14 +30,13 @@
 
     {{-- Alert verifikasi ditolak --}}
     @if ($status === 'rejected' && $profile?->verification_note)
-        <div class="mb-5 flex items-start gap-3 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
-            <i class="fa-solid fa-triangle-exclamation mt-0.5 flex-shrink-0"></i>
-            <div>
-                <p class="font-semibold">Akun ditolak oleh admin.</p>
-                <p class="mt-0.5 text-red-600">Catatan: {{ $profile->verification_note }}</p>
-                <p class="mt-1 text-red-500 text-xs">Perbaiki data di bawah lalu simpan untuk mengajukan ulang.</p>
-            </div>
-        </div>
+        <x-alert tone="danger" title="Verifikasi lembagamu ditolak admin" class="mb-5">
+            Catatan: {{ $profile->verification_note }}
+            <span class="mt-1 block">
+                Perbaiki data di bawah lalu simpan untuk mengajukan ulang. Kalau datamu sudah benar,
+                <x-text-link :href="route('laporan.create', ['kategori' => 'banding_verifikasi'])" class="underline">ajukan banding</x-text-link>.
+            </span>
+        </x-alert>
     @endif
 
     {{-- Alert info pending --}}
@@ -64,6 +63,9 @@
         <div class="mb-5 flex items-center gap-3 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
             <i class="fa-solid fa-circle-exclamation"></i> {{ session('error') }}
         </div>
+    @endif
+    @if (session('info'))
+        <x-alert tone="info" class="mb-5">{{ session('info') }}</x-alert>
     @endif
 
     <form action="{{ route('penyalur.profile.update') }}" method="POST" enctype="multipart/form-data">

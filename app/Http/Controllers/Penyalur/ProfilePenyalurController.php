@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Penyalur;
 
 use App\Http\Controllers\Controller;
+use App\Models\PenyalurProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -79,7 +80,24 @@ class ProfilePenyalurController extends Controller
             $data['verification_note']   = null;
         }
 
+        // Penyalur terverifikasi yang mengubah data penting wajib dicek ulang admin (docs/admin.md §2.1).
+        // Selama pending, middleware penyalur.verified mengunci fitur beasiswa (keputusan pemilik project).
+        $needsReverification = $profile?->verification_status === 'verified'
+            && collect(PenyalurProfile::SENSITIVE_FIELDS)
+                ->contains(fn ($field) => array_key_exists($field, $data) && (string) $data[$field] !== (string) $profile->{$field});
+
+        if ($needsReverification) {
+            $data['verification_status']    = 'pending';
+            $data['verification_note']      = null;
+            $data['verification_checklist'] = null;
+            $data['verified_at']            = null;
+        }
+
         $profile->update($data);
+
+        if ($needsReverification) {
+            return back()->with('info', 'Profil tersimpan. Karena data penting lembaga berubah, admin perlu memverifikasi ulang. Sampai selesai dicek, fitur beasiswa dikunci dulu.');
+        }
 
         return back()->with('success', 'Profil berhasil diperbarui.');
     }

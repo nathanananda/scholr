@@ -509,6 +509,10 @@
                             </a>
                         </li>
                     @endforeach
+                    <li>
+                        <a href="{{ route('aturan-beasiswa') }}"
+                            class="inline-flex min-h-11 items-center rounded-control px-2 text-sm text-muted hover:text-ink hover:underline underline-offset-4">Aturan beasiswa</a>
+                    </li>
                     @unless ($dashboardRoute)
                         <li>
                             <a href="{{ route('login') }}"

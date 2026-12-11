@@ -85,6 +85,9 @@
                     <h1 class="text-[15px] font-bold text-[#0D3D30] leading-snug mt-0.5">
                         {{ $scholarship->name }}
                     </h1>
+                    @if ($scholarship->penyalur->penyalurProfile?->verification_status === 'verified')
+                        <x-chip tone="success" icon="verified" class="mt-2">Penyalur terverifikasi</x-chip>
+                    @endif
                 </div>
             </div>
         </div>
@@ -264,6 +267,13 @@
             </div>
 
         </div>
+
+        {{-- Lapor pelanggaran (docs/admin.md §2.4) --}}
+        <p class="mx-4 mt-6 flex flex-wrap items-center gap-x-1 text-sm text-muted">
+            <x-icon name="flag" size="18" />
+            Ada yang janggal, misalnya diminta biaya pendaftaran?
+            <x-text-link :href="route('laporan.create', ['objek' => $scholarship->id])" class="underline">Laporkan beasiswa ini</x-text-link>
+        </p>
     </div>
 
     {{-- ══════════ STICKY CTA ══════════ --}}

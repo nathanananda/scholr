@@ -92,6 +92,10 @@ class BeasiswaPenyalurController extends Controller
     {
         $this->authorizeOwner($scholarship);
 
+        if ($scholarship->isSuspended()) {
+            return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
+
         $validated = $request->validate([
             'name'              => ['required', 'string', 'max:150'],
             'category'          => ['required', Rule::in(['Internal', 'Eksternal', 'Prestasi', 'Sosial'])],
@@ -129,10 +133,25 @@ class BeasiswaPenyalurController extends Controller
             'status.in'                        => 'Status tidak valid.',
         ]);
 
+        // Mode moderasi "sebelum tayang" (docs/admin.md §2.2): beasiswa Draft yang mau ditayangkan
+        // tetap Draft dan masuk antrian review admin. Setelah disetujui, admin yang mengubahnya ke Aktif.
+        $sentForReview = $scholarship->status === 'Draft'
+            && $validated['status'] !== 'Draft'
+            && $scholarship->review_status !== 'disetujui'
+            && Scholarships::needsReviewFor(Auth::user());
+
+        if ($sentForReview) {
+            $validated['status'] = 'Draft';
+            $validated['review_status'] = 'menunggu';
+            $validated['review_note'] = null;
+            $validated['submitted_for_review_at'] = now();
+        }
+
         $scholarship->update($validated);
 
-        return redirect()->route('penyalur.beasiswa')
-            ->with('success', 'Beasiswa berhasil diperbarui.');
+        return redirect()->route('penyalur.beasiswa')->with('success', $sentForReview
+            ? 'Beasiswa tersimpan dan dikirim ke admin Scholr untuk direview. Beasiswa langsung tayang setelah disetujui.'
+            : 'Beasiswa berhasil diperbarui.');
     }
 
     /**
@@ -141,6 +160,10 @@ class BeasiswaPenyalurController extends Controller
     public function destroy(Scholarships $scholarship)
     {
         $this->authorizeOwner($scholarship);
+
+        if ($scholarship->isSuspended()) {
+            return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
 
         $scholarship->delete();
 

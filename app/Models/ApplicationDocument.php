@@ -17,6 +17,7 @@ class ApplicationDocument extends Model
         'size_kb',
         'status',
         'rejection_note',
+        'revision_deadline',
         'uploaded_at',
         'reviewed_at',
         'reviewed_by',
@@ -25,7 +26,20 @@ class ApplicationDocument extends Model
     protected $casts = [
         'uploaded_at' => 'datetime',
         'reviewed_at' => 'datetime',
+        'revision_deadline' => 'datetime',
     ];
+
+    /** Pilihan tenggat perbaikan (hari) di modal tolak dokumen. Default 3 hari (docs/penyalur.md §4.2). */
+    public const REVISION_DAY_OPTIONS = [1, 2, 3, 5, 7, 14];
+
+    public const DEFAULT_REVISION_DAYS = 3;
+
+    /** Dokumen ditolak yang masih boleh diperbaiki pelamar. */
+    public function canBeRevised(): bool
+    {
+        return $this->status === 'rejected'
+            && ($this->revision_deadline === null || $this->revision_deadline->isFuture());
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -78,5 +92,10 @@ class ApplicationDocument extends Model
     public function getIsUploadedAttribute()
     {
         return $this->status === 'uploaded';
+    }
+
+    public function accessLogs()
+    {
+        return $this->hasMany(DocumentAccessLog::class)->latest('accessed_at');
     }
 }

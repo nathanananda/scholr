@@ -8,7 +8,7 @@ use App\Models\AdminActivityLog;
 use App\Models\Application;
 use App\Models\PenyalurProfile;
 use App\Models\Report;
-use App\Support\AdminNotice;
+use App\Support\UserNotice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -202,7 +202,7 @@ class LaporanAdminController extends Controller
             Report::noteAction($request->merge(['report_id' => $report->id]), 'Admin meminta konfirmasi pencairan ke penyalur.');
             AdminActivityLog::record('laporan.konfirmasi_dana', 'laporan', $report->id, "{$report->code()} {$report->subject_label}", null, ['thread_penyalur' => $child->id]);
 
-            AdminNotice::send($penyalur, 'report_request', 'Admin Scholr meminta konfirmasi pencairan dana',
+            UserNotice::send($penyalur, 'report_request', 'Admin Scholr meminta konfirmasi pencairan dana',
                 "Penerima {$application->user?->name} di {$application->scholarship->name} melaporkan dananya belum masuk. Balas dengan status pencairannya.",
                 actionUrl: route('laporan.show', $child), actionLabel: 'Balas permintaan admin');
 
@@ -221,7 +221,7 @@ class LaporanAdminController extends Controller
         // Pemilik akun yang di-suspend tidak bisa masuk: arahkan ke halaman banding lewat login.
         $url = $report->category === 'banding_suspend' ? route('login') : route('laporan.show', $report);
 
-        AdminNotice::send($report->reporter, 'report_update', $title, $body,
+        UserNotice::send($report->reporter, 'report_update', $title, $body,
             reason: $reason, actionUrl: $url,
             actionLabel: $report->category === 'banding_suspend' ? 'Masuk untuk melihat banding' : 'Buka laporan');
     }

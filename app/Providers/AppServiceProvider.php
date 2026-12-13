@@ -22,11 +22,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        View::composer([
-            'layouts.app',
-            'penyalur.layout.layout',
-            'penerima.layout.layout',
-        ], NotificationViewComposer::class);
+        View::composer('layouts.app', NotificationViewComposer::class);
 
         View::composer('layouts.app', SidebarComposer::class);
     }

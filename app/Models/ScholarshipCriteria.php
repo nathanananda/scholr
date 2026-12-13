@@ -15,6 +15,12 @@ class ScholarshipCriteria extends Model
         return $this->belongsTo(Scholarships::class, 'scholarship_id');
     }
 
+    /** Dokumen syarat yang menjadi bukti nilai kriteria ini (docs/penerima.md §4.4). */
+    public function proofDocument()
+    {
+        return $this->belongsTo(ScholarshipDocument::class, 'proof_document_id');
+    }
+
     public function ranges()
     {
         return $this->hasMany(

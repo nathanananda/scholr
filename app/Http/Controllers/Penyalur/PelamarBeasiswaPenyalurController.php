@@ -6,21 +6,28 @@ use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\ApplicationDocument;
 use App\Models\ApplicationStatusLog;
+use App\Models\DocumentAccessLog;
 use App\Models\Notification;
 use App\Models\SawResult;
 use App\Models\Scholarships;
 use App\Models\SmartResult;
+use App\Support\UserNotice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\Rule;
 
 class PelamarBeasiswaPenyalurController extends Controller
 {
+    private const DECIDED_MESSAGE = 'Lamaran ini sudah punya keputusan akhir, jadi dokumennya tidak bisa diubah lagi.';
+
     public function index()
     {
         $scholarships = Scholarships::where('penyalur_id', Auth::id())
             ->withCount('applications')
-            ->whereIn('status', ['Aktif', 'Selesai'])
+            ->whereIn('status', ['Aktif', 'Seleksi', 'Selesai'])
             ->orderByDesc('created_at')
             ->get();
 
@@ -38,6 +45,10 @@ class PelamarBeasiswaPenyalurController extends Controller
                 'documents'
             ])
             ->findOrFail($scholarshipId);
+
+        // Gugurkan dulu lamaran yang tenggat perbaikannya lewat, supaya daftar & tombol SPK
+        // langsung akurat walaupun scheduler belum berjalan.
+        Application::disqualifyExpiredRevisions($scholarship->id);
 
         $applications = Application::where('scholarship_id', $scholarshipId)
             ->with([
@@ -82,13 +93,29 @@ class PelamarBeasiswaPenyalurController extends Controller
             $application->all_documents_approved =
                 $approvedCount >= $totalRequiredDocuments &&
                 $totalRequiredDocuments > 0;
+
+            // Tenggat perbaikan terdekat dari dokumen yang ditolak (null kalau tidak ada)
+            $application->next_revision_deadline = $application->documents
+                ->where('status', 'rejected')
+                ->pluck('revision_deadline')
+                ->filter()
+                ->min();
         });
+
+        // Lamaran submitted dibagi dua: yang perlu dicek penyalur, dan yang menunggu perbaikan pelamar
+        $submitted = $applications->where('status', 'submitted');
+        $waitingRevision = $submitted->filter(fn ($a) => $a->doc_rejected > 0);
+        $waitingCheck = $submitted->count() - $waitingRevision->count();
+        $latestRevisionDeadline = $waitingRevision->pluck('next_revision_deadline')->filter()->max();
 
         return view(
             'penyalur.pelamar.show',
             compact(
                 'scholarship',
-                'applications'
+                'applications',
+                'waitingRevision',
+                'waitingCheck',
+                'latestRevisionDeadline'
             )
         );
     }
@@ -100,6 +127,7 @@ class PelamarBeasiswaPenyalurController extends Controller
         $scholarship = Scholarships::where('penyalur_id', Auth::id())
             ->with([
                 'criteria.ranges',
+                'criteria.proofDocument',
                 'documents'
             ])
             ->findOrFail($scholarshipId);
@@ -109,13 +137,52 @@ class PelamarBeasiswaPenyalurController extends Controller
                 'user.penerimaProfile',
                 'documents.template',
                 'criteriaValues.criteria',
+                'documents.accessLogs.user',
+                'statusLogs',
+                'stageResults.stage',
             ])
             ->findOrFail($applicationId);
+
+        // Data pratinjau per dokumen (docs/penyalur.md §4.2): URL bertanda tangan + jenis tampilan
+        foreach ($application->documents as $doc) {
+            $ext = strtolower(pathinfo($doc->original_filename ?: $doc->file_path, PATHINFO_EXTENSION));
+            $doc->preview_type = match (true) {
+                $ext === 'pdf' => 'pdf',
+                in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true) => 'image',
+                default => 'other',
+            };
+            $doc->file_url = $doc->file_path
+                ? URL::temporarySignedRoute('penyalur.pelamar.document.file', now()->addMinutes(30), $doc->id)
+                : null;
+        }
 
         return view(
             'penyalur.pelamar.detail',
             compact('scholarship', 'application')
         );
+    }
+
+    /**
+     * Buka file dokumen pelamar dari disk privat. Route-nya bertanda tangan dan kedaluwarsa,
+     * dan tetap hanya bisa dibuka penyalur pemilik beasiswa (docs/penyalur.md §3.3).
+     */
+    public function viewDocument($documentId)
+    {
+        $document = ApplicationDocument::whereHas('application.scholarship', function ($q) {
+            $q->where('penyalur_id', Auth::id());
+        })->findOrFail($documentId);
+
+        abort_unless($document->file_path && Storage::disk('local')->exists($document->file_path), 404);
+
+        // Log akses dokumen (docs/penyalur.md §4.7)
+        DocumentAccessLog::create([
+            'application_document_id' => $document->id,
+            'user_id' => Auth::id(),
+            'ip_address' => request()->ip(),
+            'accessed_at' => now(),
+        ]);
+
+        return Storage::disk('local')->response($document->file_path, $document->original_filename);
     }
 
     /**
@@ -136,11 +203,16 @@ class PelamarBeasiswaPenyalurController extends Controller
             return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
         }
 
+        if (! in_array($document->application->status, Application::DISQUALIFIABLE_STATUSES, true)) {
+            return back()->with('error', self::DECIDED_MESSAGE);
+        }
+
         $document->update([
-            'status'      => 'approved',
-            'review_note' => null,
-            'reviewed_at' => now(),
-            'reviewed_by' => Auth::id(),
+            'status'            => 'approved',
+            'rejection_note'    => null,
+            'revision_deadline' => null,
+            'reviewed_at'       => now(),
+            'reviewed_by'       => Auth::id(),
         ]);
 
         // Cek apakah semua dokumen wajib sudah approved
@@ -163,49 +235,102 @@ class PelamarBeasiswaPenyalurController extends Controller
             'type'    => 'document_approved',
             'title'   => 'Dokumen Diverifikasi',
             'body' => 'Dokumen ' . $document->template->name . ' telah diverifikasi.',
-            'data'    => json_encode(['application_id' => $document->application_id]),
+            'data'    => ['application_id' => $document->application_id],
         ]);
 
-        return back()->with('success', 'Dokumen berhasil diapprove.');
+        return back()->with('success', "{$document->template->name} ditandai valid.");
     }
     /**
      * Reject dokumen pelamar.
      */
     public function rejectDocument(Request $request, $documentId)
     {
-        $request->validate(['note' => 'required|string|max:500']);
+        $request->validate([
+            'note'          => 'required|string|max:500',
+            'revision_days' => ['required', 'integer', Rule::in(ApplicationDocument::REVISION_DAY_OPTIONS)],
+        ], [
+            'note.required'    => 'Tulis apa yang perlu diperbaiki. Pelamar bakal membaca catatan ini.',
+            'note.max'         => 'Catatan maksimal 500 karakter.',
+            'revision_days.*'  => 'Pilih tenggat perbaikan dari daftar.',
+        ]);
 
-        $document = ApplicationDocument::whereHas('application.scholarship', function ($q) {
-            $q->where('penyalur_id', Auth::id());
-        })->findOrFail($documentId);
+        $document = ApplicationDocument::with(['template', 'application.scholarship', 'application.user'])
+            ->whereHas('application.scholarship', function ($q) {
+                $q->where('penyalur_id', Auth::id());
+            })->findOrFail($documentId);
 
         if ($document->application->scholarship->isSuspended()) {
             return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
         }
 
-        $document->update([
-            'status'      => 'rejected',
-            'review_note' => $request->note,
-            'reviewed_at' => now(),
-            'reviewed_by' => Auth::id(),
+        if (! in_array($document->application->status, Application::DISQUALIFIABLE_STATUSES, true)) {
+            return back()->with('error', self::DECIDED_MESSAGE);
+        }
+
+        $deadline = now()->addDays((int) $request->revision_days)->endOfDay();
+
+        DB::transaction(function () use ($document, $request, $deadline) {
+            // Catatan disimpan ke rejection_note: kolom yang dibaca halaman penerima.
+            // Dulu ditulis ke review_note yang tidak ada di $fillable, jadi catatannya hilang.
+            $document->update([
+                'status'            => 'rejected',
+                'rejection_note'    => $request->note,
+                'revision_deadline' => $deadline,
+                'reviewed_at'       => now(),
+                'reviewed_by'       => Auth::id(),
+            ]);
+
+            // Lamaran dengan dokumen ditolak belum siap dihitung SPK (docs/penyalur.md §3.7):
+            // kembali ke submitted sampai pelamar memperbaiki atau tenggatnya lewat.
+            if ($document->application->status === 'under_review') {
+                $document->application->update(['status' => 'submitted']);
+            }
+
+            UserNotice::send(
+                $document->application->user,
+                'document_rejected',
+                "{$document->template->name} perlu diperbaiki",
+                "Upload ulang paling lambat {$deadline->translatedFormat('d M Y, H:i')}. Kalau lewat, lamaranmu untuk \"{$document->application->scholarship->name}\" gugur administrasi.",
+                reason: $request->note,
+                actionUrl: route('penerima.lamaran.show', $document->application_id),
+                actionLabel: 'Upload ulang dokumen',
+                data: ['application_id' => $document->application_id],
+                reasonLabel: 'Catatan dari penyalur',
+            );
+        });
+
+        return back()->with('success', "{$document->template->name} ditandai perlu diperbaiki. Pelamar punya waktu sampai {$deadline->translatedFormat('d M Y')}.");
+    }
+
+    /**
+     * Gugurkan lamaran secara manual, mis. dokumen terbukti palsu (docs/penyalur.md §4.2).
+     */
+    public function disqualify(Request $request, $applicationId)
+    {
+        $request->validate(['reason' => 'required|string|max:1000'], [
+            'reason.required' => 'Tulis alasannya. Pelamar bakal membaca alasan ini.',
+            'reason.max'      => 'Alasan maksimal 1.000 karakter.',
         ]);
 
-        // Update status lamaran ke under_review jika sebelumnya submitted
-        $document->application->update(['status' => 'under_review']);
+        $application = Application::with('scholarship')
+            ->whereHas('scholarship', fn ($q) => $q->where('penyalur_id', Auth::id()))
+            ->findOrFail($applicationId);
 
-        // Notifikasi ke penerima
-        Notification::create([
-            'user_id' => $document->application->user_id,
-            'type'    => 'document_rejected',
-            'title'   => 'Dokumen Ditolak',
-            'body' => 'Dokumen ' . $document->template->name . ' ditolak. Lihat catatan.',
-            'data'    => json_encode([
-                'application_id' => $document->application_id,
-                'note'           => $request->note,
-            ]),
-        ]);
+        if ($application->scholarship->isSuspended()) {
+            return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
 
-        return back()->with('success', 'Dokumen berhasil ditolak.');
+        if (! in_array($application->status, Application::DISQUALIFIABLE_STATUSES, true)) {
+            return back()->with('error', self::DECIDED_MESSAGE);
+        }
+
+        $hadRanking = $application->saw_rank !== null;
+
+        DB::transaction(fn () => $application->disqualify($request->reason));
+
+        return back()->with('success', $hadRanking
+            ? 'Lamaran digugurkan dan dikeluarkan dari ranking. Jalankan ulang SPK supaya peringkat pelamar lain ikut diperbarui.'
+            : 'Lamaran digugurkan. Pelamar sudah diberi tahu alasannya.');
     }
 
     /**
@@ -357,14 +482,31 @@ class PelamarBeasiswaPenyalurController extends Controller
             return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
         }
 
+        if ($scholarship->isFinalized() || $scholarship->applications()->where('status', 'shortlisted')->exists()) {
+            return back()->with('error', 'Shortlist atau penerima sudah ditetapkan, jadi SPK tidak bisa dijalankan ulang.');
+        }
+
         // Cek dulu: masih ada nggak pelamar yang statusnya 'submitted' (belum diverifikasi)?
-        // Kalau masih ada, perhitungan ditolak — nggak fair kalau ada yang belum dicek dokumennya.
+        // Kalau masih ada, perhitungan ditolak, karena tidak adil kalau ada yang belum dicek dokumennya.
+        // Lamaran yang tenggat perbaikannya lewat digugurkan dulu (docs/penyalur.md §4.2),
+        // jadi SPK tidak tertahan selamanya oleh pelamar yang tidak memperbaiki dokumen.
+        Application::disqualifyExpiredRevisions((int) $scholarshipId);
+
         $stillSubmitted = Application::where('scholarship_id', $scholarshipId)
             ->where('status', 'submitted')
-            ->exists();
+            ->withCount(['documents as rejected_docs_count' => fn ($q) => $q->where('status', 'rejected')])
+            ->get();
 
-        if ($stillSubmitted) {
-            return back()->with('error', 'Masih ada lamaran berstatus submitted. Selesaikan verifikasi dokumen terlebih dahulu.');
+        if ($stillSubmitted->isNotEmpty()) {
+            $waitingRevision = $stillSubmitted->where('rejected_docs_count', '>', 0)->count();
+            $waitingCheck = $stillSubmitted->count() - $waitingRevision;
+
+            $parts = array_filter([
+                $waitingCheck > 0 ? "{$waitingCheck} lamaran masih perlu kamu cek dokumennya" : null,
+                $waitingRevision > 0 ? "{$waitingRevision} lamaran menunggu perbaikan dokumen dari pelamar" : null,
+            ]);
+
+            return back()->with('error', 'SPK belum bisa dijalankan: '.implode(', dan ', $parts).'.');
         }
 
         // Ambil semua pelamar yang siap dihitung (status: under_review),
@@ -433,6 +575,17 @@ class PelamarBeasiswaPenyalurController extends Controller
             // Ini penting supaya nggak dobel kalau penyalur jalankan ulang perhitungan.
             SawResult::whereIn('application_id', $appIds)->delete();
             SmartResult::whereIn('application_id', $appIds)->delete();
+
+            // Lamaran lain di beasiswa ini (mis. digugurkan setelah SPK sebelumnya) tidak boleh
+            // menyisakan skor & peringkat lama di halaman ranking.
+            $staleIds = Application::where('scholarship_id', $scholarshipId)
+                ->whereNotIn('id', $appIds)
+                ->pluck('id');
+            SawResult::whereIn('application_id', $staleIds)->delete();
+            SmartResult::whereIn('application_id', $staleIds)->delete();
+            Application::whereIn('id', $staleIds)->update([
+                'saw_score' => null, 'saw_rank' => null, 'smart_score' => null, 'smart_rank' => null,
+            ]);
 
             foreach ($applications as $app) {
                 $totalSaw   = 0;
@@ -532,15 +685,15 @@ class PelamarBeasiswaPenyalurController extends Controller
             }
         });
 
-        // Setelah semua perhitungan selesai, kirim notifikasi ke tiap pelamar
-        // supaya mereka tahu hasilnya sudah bisa dilihat.
+        // Pelamar hanya diberi tahu bahwa lamarannya sedang dinilai. Hasilnya baru terlihat
+        // pada tanggal pengumuman (docs/penyalur.md §4.3).
         foreach ($applications as $app) {
             Notification::create([
                 'user_id' => $app->user_id,
                 'type'    => 'spk_calculated',
-                'title'   => 'Hasil Seleksi Awal Tersedia',
-                'body'    => 'Hasil seleksi awal beasiswa ' . $scholarship->name . ' sudah tersedia.',
-                'data'    => json_encode(['scholarship_id' => $scholarshipId]),
+                'title'   => 'Lamaranmu lagi dinilai',
+                'body'    => "Dokumenmu untuk \"{$scholarship->name}\" sudah lengkap dan lamaranmu masuk tahap penilaian. Hasilnya diumumkan ".($scholarship->announcement_date ? 'pada '.$scholarship->announcement_date->translatedFormat('d M Y') : 'setelah penyalur menetapkan penerima').'.',
+                'data'    => ['scholarship_id' => (int) $scholarshipId],
             ]);
         }
 
@@ -555,8 +708,12 @@ class PelamarBeasiswaPenyalurController extends Controller
     public function ranking($scholarshipId)
     {
         $scholarship = Scholarships::where('penyalur_id', Auth::id())
-            ->with('criteria')
+            ->with(['criteria', 'stages.results'])
             ->findOrFail($scholarshipId);
+
+        // Tawaran yang lewat batas waktu ditolak dulu supaya daftar cadangan akurat
+        Application::expireOffers($scholarship->id);
+        $scholarship->announceIfDue();
 
         $applications = Application::where('scholarship_id', $scholarshipId)
             ->whereNotNull('saw_rank')
@@ -564,6 +721,7 @@ class PelamarBeasiswaPenyalurController extends Controller
                 'user.penerimaProfile',
                 'sawResults.criteria',
                 'smartResults.criteria',
+                'stageResults',
             ])
             ->orderBy('saw_rank')
             ->get();
@@ -586,76 +744,265 @@ class PelamarBeasiswaPenyalurController extends Controller
         $totalChanged = $comparisons->where('is_changed', true)->count();
         $maxDiff      = $comparisons->max('rank_diff');
 
+        // Tahap aksi di halaman ranking: shortlist → tahap lanjutan → tetapkan → hasil
+        $hasShortlist = $applications->contains('status', 'shortlisted');
+        $phase = match (true) {
+            $scholarship->isFinalized() => 'hasil',
+            $scholarship->has_extra_stage && ! $hasShortlist => 'shortlist',
+            $scholarship->has_extra_stage => 'tahap',
+            default => 'tetapkan',
+        };
+        $candidates = $phase === 'tahap' ? $scholarship->stageCandidates($applications) : $applications;
+        $stagesComplete = $phase !== 'tahap' || $scholarship->stagesComplete($applications);
+
         return view('penyalur.pelamar.ranking', compact(
             'scholarship',
             'applications',
             'comparisons',
             'totalChanged',
-            'maxDiff'
+            'maxDiff',
+            'phase',
+            'candidates',
+            'stagesComplete'
         ));
     }
 
     /**
-     * Tetapkan penerima beasiswa berdasarkan ranking.
+     * Tetapkan shortlist untuk tahap seleksi lanjutan (docs/penyalur.md §4.3). Yang tidak masuk
+     * shortlist tetap "lagi diseleksi" di mata pelamar sampai pengumuman.
+     */
+    public function shortlist(Request $request, $scholarshipId)
+    {
+        $scholarship = Scholarships::where('penyalur_id', Auth::id())->findOrFail($scholarshipId);
+
+        $request->validate([
+            'application_ids'   => ['required', 'array', 'min:'.$scholarship->quota],
+            'application_ids.*' => ['integer'],
+        ], [
+            'application_ids.required' => 'Pilih pelamar yang lanjut ke tahap berikutnya.',
+            'application_ids.min'      => "Pilih minimal {$scholarship->quota} pelamar (sebanyak kuota), supaya kuota tetap bisa terisi.",
+        ]);
+
+        if ($error = $this->selectionGuard($scholarship)) {
+            return back()->with('error', $error);
+        }
+
+        if (! $scholarship->has_extra_stage || $scholarship->applications()->where('status', 'shortlisted')->exists()) {
+            return back()->with('error', 'Shortlist tidak bisa ditetapkan untuk beasiswa ini.');
+        }
+
+        $selected = Application::with('user')
+            ->where('scholarship_id', $scholarshipId)
+            ->where('status', 'under_review')
+            ->whereNotNull('saw_rank')
+            ->whereIn('id', $request->application_ids)
+            ->get();
+
+        if ($selected->count() !== count(array_unique($request->application_ids))) {
+            return back()->with('error', 'Ada pelamar terpilih yang tidak ada di ranking. Muat ulang halaman, lalu pilih lagi.');
+        }
+
+        DB::transaction(function () use ($selected, $scholarship) {
+            foreach ($selected as $app) {
+                $app->moveTo('shortlisted', 'Lolos penilaian SPK, lanjut ke tahap seleksi berikutnya.');
+
+                UserNotice::send(
+                    $app->user,
+                    'application_shortlisted',
+                    'Kamu lanjut ke tahap berikutnya',
+                    "Lamaranmu untuk \"{$scholarship->name}\" lolos penilaian awal. Penyalur akan mengabari jadwal tahap seleksi berikutnya lewat Scholr dan email.",
+                    actionUrl: route('penerima.lamaran.show', $app->id),
+                    actionLabel: 'Lihat lamaran',
+                    data: ['application_id' => $app->id],
+                );
+            }
+        });
+
+        return redirect()->route('penyalur.pelamar.tahap', $scholarshipId)
+            ->with('success', "{$selected->count()} pelamar masuk shortlist. Sekarang atur jadwal tahap seleksinya.");
+    }
+
+    /**
+     * Tetapkan penerima. Terpilih mendapat tawaran, kandidat lain jadi cadangan sesuai ranking SAW,
+     * sisanya ditolak. Hasil baru dikirim ke pelamar pada tanggal pengumuman (docs/penyalur.md §4.3).
      */
     public function tetapkanPenerima(Request $request, $scholarshipId)
     {
         $request->validate([
             'application_ids'   => 'required|array',
-            'application_ids.*' => 'exists:applications,id',
+            'application_ids.*' => 'integer',
+            'rejection_message' => 'nullable|string|max:1000',
+        ], [
+            'application_ids.required' => 'Pilih minimal satu penerima.',
+            'rejection_message.max'    => 'Pesan untuk pelamar yang tidak lolos maksimal 1.000 karakter.',
         ]);
 
         $scholarship = Scholarships::where('penyalur_id', Auth::id())
+            ->with('stages.results')
             ->findOrFail($scholarshipId);
+
+        if ($error = $this->selectionGuard($scholarship)) {
+            return back()->with('error', $error);
+        }
+
+        $selectedIds = array_map('intval', array_unique($request->application_ids));
+
+        if (count($selectedIds) > $scholarship->quota) {
+            return back()->with('error', 'Jumlah penerima melebihi kuota (' . $scholarship->quota . ').');
+        }
+
+        $ranked = Application::where('scholarship_id', $scholarshipId)
+            ->whereNotNull('saw_rank')
+            ->whereIn('status', ['under_review', 'shortlisted'])
+            ->with('stageResults')
+            ->orderBy('saw_rank')
+            ->get();
+
+        if ($scholarship->has_extra_stage) {
+            if (! $scholarship->stagesComplete($ranked)) {
+                return back()->with('error', 'Isi dulu hasil semua tahap seleksi untuk setiap pelamar di shortlist.');
+            }
+            $candidates = $scholarship->stageCandidates($ranked);
+        } else {
+            $candidates = $ranked;
+        }
+
+        if (collect($selectedIds)->diff($candidates->pluck('id'))->isNotEmpty()) {
+            return back()->with('error', 'Ada pelamar terpilih yang tidak bisa ditetapkan (tidak ada di ranking, gugur, atau tidak lolos tahap lanjutan). Muat ulang halaman, lalu pilih lagi.');
+        }
+
+        $others = $ranked->whereNotIn('id', $candidates->pluck('id'));
+        $rejectionMessage = trim((string) $request->input('rejection_message'));
+
+        DB::transaction(function () use ($scholarship, $selectedIds, $candidates, $others, $rejectionMessage) {
+            $scholarship->finalizeResults($selectedIds, $candidates, $others, $rejectionMessage);
+
+            if ($scholarship->announcementDue()) {
+                $scholarship->announceResults();
+            }
+        });
+
+        return redirect()->route('penyalur.pelamar.ranking', $scholarshipId)
+            ->with('success', $scholarship->isAnnounced()
+                ? 'Penerima ditetapkan dan hasilnya sudah dikirim ke pelamar.'
+                : 'Penerima ditetapkan. Hasilnya dikirim ke pelamar otomatis pada '.$scholarship->announcement_date->translatedFormat('d M Y').'.');
+    }
+
+    /**
+     * Ekspor daftar pelamar + hasil ranking (docs/penyalur.md §4.3). CSV dengan BOM supaya langsung
+     * terbaca rapi di Excel; versi PDF lewat halaman cetak (?format=cetak) yang disimpan dari browser.
+     */
+    public function export(Request $request, $scholarshipId)
+    {
+        $scholarship = Scholarships::where('penyalur_id', Auth::id())
+            ->with('criteria')
+            ->findOrFail($scholarshipId);
+
+        $applications = Application::where('scholarship_id', $scholarshipId)
+            ->where('status', '!=', 'draft')
+            ->with(['user.penerimaProfile', 'criteriaValues'])
+            ->orderByRaw('saw_rank IS NULL, saw_rank')
+            ->orderBy('created_at')
+            ->get();
+
+        $statusLabel = fn (Application $a) => self::STATUS_LABELS[$a->status] ?? $a->status;
+
+        if ($request->query('format') === 'cetak') {
+            return view('penyalur.pelamar.export-print', compact('scholarship', 'applications', 'statusLabel'));
+        }
+
+        $filename = 'pelamar-'.str($scholarship->name)->slug().'-'.now()->format('Ymd').'.csv';
+
+        return response()->streamDownload(function () use ($scholarship, $applications, $statusLabel) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+
+            fputcsv($out, array_merge(
+                ['Nama', 'Email', 'Sekolah/Kampus', 'Status', 'Rank SAW', 'Skor SAW', 'Rank SMART', 'Skor SMART'],
+                $scholarship->criteria->pluck('name')->all(),
+            ), ';');
+
+            foreach ($applications as $app) {
+                $values = $app->criteriaValues->keyBy('criteria_id');
+                fputcsv($out, array_merge([
+                    $app->user?->name,
+                    $app->user?->email,
+                    $app->user?->penerimaProfile?->school_name,
+                    $statusLabel($app),
+                    $app->saw_rank,
+                    $app->saw_score !== null ? number_format((float) $app->saw_score, 4, ',', '') : null,
+                    $app->smart_rank,
+                    $app->smart_score !== null ? number_format((float) $app->smart_score, 4, ',', '') : null,
+                ], $scholarship->criteria->map(fn ($c) => $values[$c->id]->value ?? null)->all()), ';');
+            }
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Kirim satu pengumuman ke semua pelamar beasiswa ini (docs/penyalur.md §4.5). */
+    public function broadcast(Request $request, $scholarshipId)
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:120'],
+            'body'  => ['required', 'string', 'max:2000'],
+        ], [
+            'title.required' => 'Judul pengumuman wajib diisi.',
+            'title.max'      => 'Judul maksimal 120 karakter.',
+            'body.required'  => 'Isi pengumuman wajib diisi.',
+            'body.max'       => 'Isi pengumuman maksimal 2.000 karakter.',
+        ]);
+
+        $scholarship = Scholarships::where('penyalur_id', Auth::id())->findOrFail($scholarshipId);
 
         if ($scholarship->isSuspended()) {
             return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
         }
 
-        $selectedIds = $request->application_ids;
+        $recipients = $scholarship->applicantUsers();
 
-        // Validasi kuota
-        if (count($selectedIds) > $scholarship->quota) {
-            return back()->with('error', 'Jumlah penerima melebihi kuota (' . $scholarship->quota . ').');
+        if ($recipients->isEmpty()) {
+            return back()->with('error', 'Belum ada pelamar yang bisa menerima pengumuman.');
         }
 
-        DB::transaction(function () use ($scholarshipId, $selectedIds, $scholarship) {
-            $allApplications = Application::where('scholarship_id', $scholarshipId)
-                ->whereNotNull('saw_rank')
-                ->get();
+        UserNotice::send(
+            $recipients,
+            'scholarship_broadcast',
+            $validated['title'],
+            "Pengumuman dari penyalur \"{$scholarship->name}\":",
+            reason: $validated['body'],
+            actionUrl: route('penerima.beasiswa.show', $scholarship->id),
+            actionLabel: 'Lihat beasiswa',
+            data: ['scholarship_id' => $scholarship->id],
+            reasonLabel: 'Isi pengumuman',
+        );
 
-            foreach ($allApplications as $app) {
-                $newStatus = in_array($app->id, $selectedIds) ? 'accepted' : 'rejected';
-                $app->update(['status' => $newStatus]);
+        return back()->with('success', "Pengumuman terkirim ke {$recipients->count()} pelamar.");
+    }
 
-                // Catat ke status log
-                ApplicationStatusLog::create([
-                    'application_id' => $app->id,
-                    'status'         => $newStatus,
-                    'note'           => $newStatus === 'accepted'
-                        ? 'Selamat! Kamu ditetapkan sebagai penerima beasiswa ' . $scholarship->name . '.'
-                        : 'Maaf, lamaranmu untuk ' . $scholarship->name . ' tidak lolos seleksi akhir.',
-                    'changed_by'     => Auth::id(),
-                ]);
+    /** Label status untuk ekspor, sama dengan x-status-chip. */
+    private const STATUS_LABELS = [
+        'submitted' => 'Terkirim',
+        'under_review' => 'Lagi diseleksi',
+        'shortlisted' => 'Tahap lanjutan',
+        'offered' => 'Menunggu konfirmasi',
+        'waitlisted' => 'Cadangan',
+        'accepted' => 'Diterima',
+        'declined' => 'Tawaran ditolak',
+        'rejected' => 'Belum lolos',
+        'disqualified' => 'Gugur administrasi',
+        'terminated' => 'Dihentikan',
+        'withdrawn' => 'Ditarik pelamar',
+    ];
 
-                // Notifikasi pelamar
-                Notification::create([
-                    'user_id' => $app->user_id,
-                    'type'    => $newStatus === 'accepted' ? 'application_accepted' : 'application_rejected',
-                    'title'   => $newStatus === 'accepted' ? 'Selamat! Lamaran Diterima' : 'Lamaran Tidak Lolos',
-                    'body'    => $newStatus === 'accepted'
-                        ? 'Lamaranmu diterima untuk ' . $scholarship->name . '.'
-                        : 'Lamaranmu untuk ' . $scholarship->name . ' tidak lolos seleksi.',
-                    'data'    => json_encode(['scholarship_id' => $scholarshipId]),
-                ]);
-            }
-
-
-            // Update status beasiswa menjadi completed
-            $scholarship->update(['status' => 'Selesai']);
-        });
-
-        return redirect()->route('penyalur.pelamar.ranking', $scholarshipId)
-            ->with('success', 'Penerima beasiswa berhasil ditetapkan.');
+    /** Syarat bersama aksi shortlist & tetapkan. */
+    private function selectionGuard(Scholarships $scholarship): ?string
+    {
+        return match (true) {
+            $scholarship->isSuspended() => Scholarships::SUSPENDED_MESSAGE,
+            $scholarship->isFinalized() => 'Penerima beasiswa ini sudah ditetapkan.',
+            $scholarship->status !== 'Seleksi' => 'Penerima baru bisa ditetapkan setelah pendaftaran ditutup.',
+            default => null,
+        };
     }
 }

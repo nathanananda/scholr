@@ -31,6 +31,9 @@
             inputmode="email" placeholder="nama@email.com" required autofocus />
 
         <x-field name="password" label="Password" type="password" autocomplete="current-password" required />
+        <p class="-mt-2 text-right text-sm">
+            <x-text-link :href="route('password.request')">Lupa password?</x-text-link>
+        </p>
 
         <x-button size="lg" class="w-full" x-bind:disabled="loading">
             <span x-text="loading ? 'Lagi masuk…' : 'Masuk'">Masuk</span>

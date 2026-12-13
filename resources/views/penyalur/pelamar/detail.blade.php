@@ -1,31 +1,26 @@
-@extends('penyalur.layout.layout')
+@extends('layouts.app')
 
-@section('title', 'Detail Pelamar — ' . $application->user->name)
+@section('title', 'Detail Pelamar · ' . $application->user->name)
 
 @section('content')
 
     {{-- Breadcrumb --}}
-    <div class="flex items-center gap-2 text-sm text-slate-400 mb-5">
-        <a href="{{ route('penyalur.pelamar.index') }}" class="hover:text-teal-600 transition-colors">Manajemen Pelamar</a>
-        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-        <a href="{{ route('penyalur.pelamar.show', $scholarship->id) }}" class="hover:text-teal-600 transition-colors">
+    <div class="flex items-center gap-2 text-sm text-muted mb-5">
+        <a href="{{ route('penyalur.pelamar.index') }}" class="hover:text-primary transition-colors">Manajemen Pelamar</a>
+        <span class="material-symbols-rounded shrink-0 text-xs" aria-hidden="true">chevron_right</span>
+        <a href="{{ route('penyalur.pelamar.show', $scholarship->id) }}" class="hover:text-primary transition-colors">
             {{ Str::limit($scholarship->name, 30) }}
         </a>
-        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-        <span class="text-slate-600 font-medium">{{ $application->user->name }}</span>
+        <span class="material-symbols-rounded shrink-0 text-xs" aria-hidden="true">chevron_right</span>
+        <span class="text-muted font-medium">{{ $application->user->name }}</span>
     </div>
 
     {{-- Alert --}}
     @if (session('success'))
-        <div
-            class="mb-4 flex items-center gap-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl px-4 py-3 text-sm">
-            <i class="fa-solid fa-circle-check"></i> {{ session('success') }}
-        </div>
+        <x-alert tone="success" class="mb-4">{{ session('success') }}</x-alert>
     @endif
     @if (session('error'))
-        <div class="mb-4 flex items-center gap-3 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
-            <i class="fa-solid fa-circle-exclamation"></i> {{ session('error') }}
-        </div>
+        <x-alert tone="danger" class="mb-4">{{ session('error') }}</x-alert>
     @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -34,16 +29,16 @@
         <div class="lg:col-span-1 flex flex-col gap-4">
 
             {{-- Kartu profil --}}
-            <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <div class="bg-surface rounded-2xl border border-line p-5">
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="w-12 h-12 rounded-2xl bg-teal-100 flex items-center justify-center flex-shrink-0">
-                        <span class="font-display text-teal-700 font-bold text-lg uppercase">
+                    <div class="w-12 h-12 rounded-2xl bg-primary-soft flex items-center justify-center flex-shrink-0">
+                        <span class="font-display text-primary font-bold text-lg uppercase">
                             {{ substr($application->user->name, 0, 2) }}
                         </span>
                     </div>
                     <div>
-                        <p class="font-display font-bold text-slate-800">{{ $application->user->name }}</p>
-                        <p class="text-slate-400 text-xs">{{ $application->user->email }}</p>
+                        <p class="font-display font-bold text-ink">{{ $application->user->name }}</p>
+                        <p class="text-muted text-xs">{{ $application->user->email }}</p>
                     </div>
                 </div>
 
@@ -52,209 +47,272 @@
                 @if ($profile)
                     <div class="space-y-2.5 text-sm">
                         <div class="flex justify-between">
-                            <span class="text-slate-400">Jenjang</span>
+                            <span class="text-muted">Jenjang</span>
                             <span
-                                class="font-medium text-slate-700">{{ strtoupper($profile->education_level ?? '—') }}</span>
+                                class="font-medium text-ink">{{ strtoupper($profile->education_level ?? 'Belum diisi') }}</span>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-slate-400">Institusi</span>
+                            <span class="text-muted">Institusi</span>
                             <span
-                                class="font-medium text-slate-700 text-right max-w-[60%]">{{ $profile->institution ?? '—' }}</span>
+                                class="font-medium text-ink text-right max-w-[60%]">{{ $profile->institution ?? 'Belum diisi' }}</span>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-slate-400">IPK</span>
-                            <span class="font-medium text-slate-700">{{ $profile->gpa ?? '—' }}</span>
+                            <span class="text-muted">IPK</span>
+                            <span class="font-medium text-ink">{{ $profile->gpa ?? 'Belum diisi' }}</span>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-slate-400">Semester</span>
-                            <span class="font-medium text-slate-700">{{ $profile->semester ?? '—' }}</span>
+                            <span class="text-muted">Semester</span>
+                            <span class="font-medium text-ink">{{ $profile->semester ?? 'Belum diisi' }}</span>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-slate-400">Penghasilan OT</span>
-                            <span class="font-medium text-slate-700">
+                            <span class="text-muted">Penghasilan OT</span>
+                            <span class="font-medium text-ink">
                                 Rp {{ number_format($profile->parent_income ?? 0, 0, ',', '.') }}
                             </span>
                         </div>
                     </div>
                 @else
-                    <p class="text-slate-400 text-sm">Data profil tidak tersedia.</p>
+                    <p class="text-muted text-sm">Data profil tidak tersedia.</p>
                 @endif
             </div>
 
             {{-- Status lamaran --}}
             @php
-                $statusConfig = [
-                    'draft' => ['bg-slate-100 text-slate-500 border-slate-200', 'Draft', 'fa-file'],
-                    'submitted' => ['bg-blue-50 text-blue-700 border-blue-200', 'Submitted', 'fa-paper-plane'],
-                    'under_review' => [
-                        'bg-amber-50 text-amber-700 border-amber-200',
-                        'Under Review',
-                        'fa-magnifying-glass',
-                    ],
-                    'accepted' => ['bg-emerald-50 text-emerald-700 border-emerald-200', 'Diterima', 'fa-circle-check'],
-                    'rejected' => ['bg-red-50 text-red-600 border-red-200', 'Ditolak', 'fa-circle-xmark'],
-                ];
-                [$sc, $sl, $si] = $statusConfig[$application->status] ?? [
-                    'bg-slate-100 text-slate-500 border-slate-200',
-                    $application->status,
-                    'fa-circle',
-                ];
+                // Dokumen bisa diputuskan & lamaran bisa digugurkan selama belum ada keputusan akhir
+                $canDecide = in_array($application->status, \App\Models\Application::DISQUALIFIABLE_STATUSES, true)
+                    && !$scholarship->isSuspended();
             @endphp
-            <div class="bg-white rounded-2xl border border-slate-200 p-5">
-                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Status Lamaran</p>
-                <div class="flex items-center gap-3 p-3 rounded-xl border {{ $sc }}">
-                    <i class="fa-solid {{ $si }} text-lg"></i>
-                    <span class="font-display font-bold">{{ $sl }}</span>
-                </div>
-                <p class="text-slate-400 text-xs mt-3">Diajukan: {{ $application->created_at->format('d M Y, H:i') }}</p>
-                @if ($application->saw_score !== null)
-                    <div class="mt-3 pt-3 border-t border-slate-100">
-                        <div class="flex justify-between text-sm">
-                            <span class="text-slate-400">Skor SAW</span>
-                            <span
-                                class="font-display font-bold text-teal-700">{{ number_format($application->saw_score, 4) }}</span>
+            <x-card title="Status lamaran">
+                <div class="space-y-3">
+                    <x-status-chip type="application" :status="$application->status" />
+                    <p class="text-sm text-muted">Diajukan {{ $application->created_at->translatedFormat('d M Y, H:i') }}</p>
+
+                    @if ($application->status === 'disqualified')
+                        <x-alert tone="danger" title="Gugur administrasi">
+                            {{ $application->disqualified_reason }}
+                            @if ($application->disqualified_at)
+                                <span class="block">Sejak {{ $application->disqualified_at->translatedFormat('d M Y, H:i') }}.</span>
+                            @endif
+                        </x-alert>
+                    @endif
+
+                    @if ($application->saw_score !== null)
+                        <dl class="space-y-1 border-t border-line pt-3 text-sm">
+                            <div class="flex justify-between">
+                                <dt class="text-muted">Skor SAW</dt>
+                                <dd class="font-semibold text-ink">{{ number_format($application->saw_score, 4) }}</dd>
+                            </div>
+                            <div class="flex justify-between">
+                                <dt class="text-muted">Ranking</dt>
+                                <dd class="font-semibold text-ink">#{{ $application->saw_rank }}</dd>
+                            </div>
+                        </dl>
+                    @endif
+
+                    @if ($canDecide)
+                        <div class="border-t border-line pt-3">
+                            <x-button type="button" variant="ghost" class="w-full" x-data
+                                x-on:click="$dispatch('open-modal', 'gugurkan-lamaran')">
+                                <x-icon name="block" size="20" /> Gugurkan lamaran
+                            </x-button>
+                            <p class="mt-1 text-xs text-muted">
+                                Untuk kasus seperti dokumen palsu. Lamaran yang tenggat perbaikannya lewat gugur otomatis.
+                            </p>
                         </div>
-                        <div class="flex justify-between text-sm mt-1">
-                            <span class="text-slate-400">Ranking</span>
-                            <span class="font-display font-bold text-slate-700">#{{ $application->saw_rank }}</span>
-                        </div>
+                    @endif
+
+                    {{-- Laporkan pelamar ke admin (docs/penyalur.md §4.2) --}}
+                    <div class="border-t border-line pt-3">
+                        <x-text-link :href="route('laporan.create', ['kategori' => 'dokumen_palsu', 'objek' => $application->id])" class="text-sm">
+                            Laporkan dugaan dokumen palsu ke admin
+                        </x-text-link>
                     </div>
-                @endif
-            </div>
+                </div>
+            </x-card>
 
         </div>
 
         {{-- ========== Kolom Kanan: Dokumen + Kriteria ========== --}}
         <div class="lg:col-span-2 flex flex-col gap-5">
 
-            {{-- Dokumen Persyaratan --}}
-            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-100">
-                    <h2 class="font-display font-bold text-slate-800">Dokumen Persyaratan</h2>
-                    <p class="text-slate-400 text-xs mt-0.5">Review dan verifikasi dokumen yang diupload pelamar.</p>
-                </div>
-                <div class="divide-y divide-slate-100">
-                    @forelse($application->documents as $doc)
-                        @php
-                            $docStatus = match ($doc->status) {
-                                'approved' => ['text-emerald-600 bg-emerald-50', 'fa-circle-check', 'Approved'],
-                                'rejected' => ['text-red-600 bg-red-50', 'fa-circle-xmark', 'Ditolak'],
-                                default => ['text-slate-500 bg-slate-50', 'fa-clock', 'Menunggu'],
-                            };
-                        @endphp
-                        <div class="px-5 py-4">
-                            <div class="flex items-start justify-between gap-4">
-                                <div class="flex items-start gap-3 flex-1 min-w-0">
-                                    <div
-                                        class="w-9 h-9 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
-                                        <i class="fa-solid fa-file-alt text-slate-500"></i>
-                                    </div>
-                                    <div class="min-w-0">
-                                        <p class="font-medium text-slate-800 text-sm">{{ $doc->template->name }}</p>
-                                        @if ($doc->template->is_required)
-                                            <span class="text-[10px] text-red-500 font-semibold">Wajib</span>
-                                        @else
-                                            <span class="text-[10px] text-slate-400">Opsional</span>
-                                        @endif
-                                        @if ($doc->file_path)
-                                            <a href="{{ Storage::url($doc->file_path) }}" target="_blank"
-                                                class="flex items-center gap-1 text-xs text-teal-600 hover:underline mt-1">
-                                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-                                                Lihat File
-                                            </a>
-                                        @else
-                                            <p class="text-slate-400 text-xs mt-1 italic">Belum diupload</p>
-                                        @endif
-                                    </div>
-                                </div>
+            {{-- Dokumen persyaratan: daftar di kiri, pratinjau + keputusan di kanan (design.md §8, docs/penyalur.md §4.2) --}}
+            <x-card title="Dokumen persyaratan" padding="none"
+                description="Pilih dokumen untuk melihat isinya, lalu tandai valid atau perlu diperbaiki.">
+                @if ($application->documents->isEmpty())
+                    <div class="p-4 sm:p-5">
+                        <x-empty-state title="Belum ada dokumen" icon="description">
+                            Pelamar ini belum mengupload dokumen apa pun.
+                        </x-empty-state>
+                    </div>
+                @else
+                    <div x-data="{ active: {{ $application->documents->first()->id }} }"
+                        class="grid xl:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
 
-                                <div class="flex items-center gap-2 flex-shrink-0">
-                                    {{-- Badge status --}}
-                                    <span
-                                        class="text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 {{ $docStatus[0] }}">
-                                        <i class="fa-solid {{ $docStatus[1] }} text-[10px]"></i>
-                                        {{ $docStatus[2] }}
-                                    </span>
+                        {{-- Daftar dokumen --}}
+                        <ul class="space-y-1 border-b border-line p-2 xl:border-b-0 xl:border-r">
+                            @foreach ($application->documents as $doc)
+                                <li>
+                                    <button type="button" x-on:click="active = {{ $doc->id }}"
+                                        x-bind:aria-current="active === {{ $doc->id }} ? 'true' : 'false'"
+                                        x-bind:class="active === {{ $doc->id }} ? 'bg-primary-soft' : 'hover:bg-subtle'"
+                                        class="flex min-h-11 w-full flex-col items-start gap-1 rounded-control px-3 py-2 text-left">
+                                        <span class="text-sm font-semibold text-ink">{{ $doc->template->name }}</span>
+                                        <span class="flex flex-wrap items-center gap-1.5">
+                                            <x-status-chip type="document" :status="$doc->status" />
+                                            <span class="text-xs text-muted">{{ $doc->template->is_required ? 'Wajib' : 'Opsional' }}</span>
+                                        </span>
+                                    </button>
+                                </li>
+                            @endforeach
+                        </ul>
 
-                                    {{-- Tombol aksi (hanya jika ada file dan belum approved) --}}
-                                    @if ($doc->file_path && $doc->status !== 'approved')
-                                        <form action="{{ route('penyalur.pelamar.document.approve', $doc->id) }}"
-                                            method="POST">
-                                            @csrf
-                                            <button type="submit"
-                                                class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-medium transition-colors">
-                                                Approve
-                                            </button>
-                                        </form>
+                        {{-- Pratinjau dokumen yang dipilih --}}
+                        <div class="min-w-0 p-4 sm:p-5">
+                            @foreach ($application->documents as $doc)
+                                <section x-show="active === {{ $doc->id }}" x-cloak class="space-y-4"
+                                    aria-label="{{ $doc->template->name }}">
+
+                                    <div class="flex flex-wrap items-start justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <h3 class="text-base font-semibold text-ink">{{ $doc->template->name }}</h3>
+                                            @if ($doc->original_filename)
+                                                <p class="mt-0.5 break-all text-sm text-muted">{{ $doc->original_filename }}</p>
+                                            @endif
+                                        </div>
+                                        <x-status-chip type="document" :status="$doc->status" />
+                                    </div>
+
+                                    @if ($doc->status === 'rejected')
+                                        <x-alert tone="danger" title="Menunggu perbaikan dari pelamar">
+                                            @if ($doc->rejection_note)
+                                                Catatanmu: {{ $doc->rejection_note }}
+                                            @endif
+                                            @if ($doc->revision_deadline)
+                                                <span class="block">
+                                                    {{ $doc->revision_deadline->isFuture() ? 'Tenggat upload ulang' : 'Tenggat sudah lewat sejak' }}
+                                                    {{ $doc->revision_deadline->translatedFormat('d M Y, H:i') }}.
+                                                </span>
+                                            @endif
+                                        </x-alert>
                                     @endif
 
-                                    @if ($doc->file_path && $doc->status !== 'rejected')
-                                        <button type="button" onclick="openRejectModal({{ $doc->id }})"
-                                            class="text-xs bg-red-50 hover:bg-red-100 text-red-600 px-3 py-1.5 rounded-lg font-medium transition-colors">
-                                            Tolak
-                                        </button>
-                                    @endif
-                                </div>
-                            </div>
+                                    @if (!$doc->file_url)
+                                        <p class="text-sm text-muted">Pelamar belum mengupload file untuk dokumen ini.</p>
+                                    @else
+                                        {{-- Pratinjau dimuat hanya saat dokumen dipilih, dengan skeleton selama loading --}}
+                                        <template x-if="active === {{ $doc->id }}">
+                                            <div x-data="{ loaded: false, failed: false }" class="relative">
+                                                @if ($doc->preview_type === 'pdf')
+                                                    <x-skeleton x-show="!loaded" class="absolute inset-0 h-full w-full rounded-control" />
+                                                    <iframe src="{{ $doc->file_url }}" title="Pratinjau {{ $doc->template->name }}"
+                                                        x-on:load="loaded = true"
+                                                        class="h-[28rem] w-full rounded-control border border-line bg-surface sm:h-[36rem]"></iframe>
+                                                @elseif ($doc->preview_type === 'image')
+                                                    <x-skeleton x-show="!loaded && !failed" class="h-80 w-full rounded-control" />
+                                                    <img src="{{ $doc->file_url }}" alt="Pratinjau {{ $doc->template->name }}"
+                                                        x-show="loaded" x-on:load="loaded = true" x-on:error="failed = true"
+                                                        class="max-h-[36rem] w-full rounded-control border border-line bg-surface object-contain">
+                                                    <p x-show="failed" class="text-sm text-danger">
+                                                        Gambar tidak bisa dimuat. Coba buka di tab baru.
+                                                    </p>
+                                                @else
+                                                    <p class="rounded-control bg-subtle p-4 text-sm text-muted">
+                                                        Format file ini tidak bisa ditampilkan di halaman. Buka di tab baru untuk memeriksanya.
+                                                    </p>
+                                                @endif
+                                            </div>
+                                        </template>
 
-                            {{-- Catatan penolakan --}}
-                            @if ($doc->status === 'rejected' && $doc->review_note)
-                                <div class="mt-3 bg-red-50 border border-red-100 rounded-lg px-3 py-2 text-xs text-red-600">
-                                    <span class="font-semibold">Catatan:</span> {{ $doc->review_note }}
-                                </div>
-                            @endif
+                                        <x-text-link :href="$doc->file_url" target="_blank" rel="noopener" data-no-skeleton
+                                            class="inline-flex min-h-11 items-center gap-1 text-sm">
+                                            <x-icon name="open_in_new" size="16" /> Buka di tab baru
+                                        </x-text-link>
+
+                                        {{-- Log akses dokumen (docs/penyalur.md §4.7) --}}
+                                        @if ($doc->accessLogs->isNotEmpty())
+                                            @php $lastAccess = $doc->accessLogs->first(); @endphp
+                                            <p class="text-xs text-muted">
+                                                Dibuka {{ $doc->accessLogs->count() }} kali. Terakhir oleh {{ $lastAccess->user?->name ?? 'akun dihapus' }},
+                                                {{ $lastAccess->accessed_at->diffForHumans() }}.
+                                            </p>
+                                        @endif
+                                    @endif
+
+                                    {{-- Keputusan --}}
+                                    @if ($canDecide && $doc->file_path)
+                                        <div class="flex flex-wrap gap-2 border-t border-line pt-4">
+                                            @if ($doc->status !== 'approved')
+                                                <form action="{{ route('penyalur.pelamar.document.approve', $doc->id) }}" method="POST">
+                                                    @csrf
+                                                    <x-button>
+                                                        <x-icon name="check_circle" size="20" /> Valid
+                                                    </x-button>
+                                                </form>
+                                            @endif
+                                            @if ($doc->status !== 'rejected')
+                                                <x-button type="button" variant="secondary"
+                                                    data-doc-id="{{ $doc->id }}" data-doc-name="{{ $doc->template->name }}"
+                                                    onclick="openRejectModal(this.dataset.docId, this.dataset.docName)">
+                                                    Perlu diperbaiki
+                                                </x-button>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </section>
+                            @endforeach
                         </div>
-                    @empty
-                        <div class="px-5 py-8 text-center text-slate-400 text-sm">
-                            Belum ada dokumen yang diupload.
-                        </div>
-                    @endforelse
-                </div>
-            </div>
+                    </div>
+                @endif
+            </x-card>
 
             {{-- Nilai Kriteria SAW --}}
-            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-100">
-                    <h2 class="font-display font-bold text-slate-800">Nilai Kriteria SAW</h2>
-                    <p class="text-slate-400 text-xs mt-0.5">Nilai yang diisi pelamar untuk setiap kriteria penilaian.</p>
+            <div class="bg-surface rounded-2xl border border-line overflow-hidden">
+                <div class="px-5 py-4 border-b border-line">
+                    <h2 class="font-display font-bold text-ink">Nilai Kriteria SAW</h2>
+                    <p class="text-muted text-xs mt-0.5">Nilai yang diisi pelamar untuk setiap kriteria penilaian.</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead>
-                            <tr class="bg-slate-50 border-b border-slate-100">
+                            <tr class="bg-subtle border-b border-line">
                                 <th
-                                    class="text-left px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                                    class="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wide">
                                     Kriteria</th>
                                 <th
-                                    class="text-left px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                                    class="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wide">
                                     Tipe</th>
                                 <th
-                                    class="text-left px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                                    class="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wide">
                                     Bobot</th>
                                 <th
-                                    class="text-right px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                                    class="text-right px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wide">
                                     Nilai</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100">
+                        <tbody class="divide-y divide-line">
                             @foreach ($scholarship->criteria as $criteria)
                                 @php
                                     $val = $application->criteriaValues->firstWhere('criteria_id', $criteria->id);
                                 @endphp
-                                <tr class="hover:bg-slate-50">
-                                    <td class="px-5 py-3 font-medium text-slate-700">{{ $criteria->name }}</td>
+                                <tr class="hover:bg-subtle">
+                                    <td class="px-5 py-3 font-medium text-ink">
+                                        {{ $criteria->name }}
+                                        @if ($criteria->proofDocument)
+                                            <span class="block text-xs font-normal text-muted">Cocokkan dengan {{ $criteria->proofDocument->name }}</span>
+                                        @endif
+                                    </td>
                                     <td class="px-5 py-3">
                                         @if ($criteria->type === 'Benefit')
                                             <span
-                                                class="text-xs bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded-full">Benefit</span>
+                                                class="text-xs bg-primary-soft text-primary font-semibold px-2 py-0.5 rounded-full">Benefit</span>
                                         @else
                                             <span
-                                                class="text-xs bg-red-50 text-red-600 font-semibold px-2 py-0.5 rounded-full">Cost</span>
+                                                class="text-xs bg-danger-soft text-danger font-semibold px-2 py-0.5 rounded-full">Cost</span>
                                         @endif
                                     </td>
-                                    <td class="px-5 py-3 text-slate-500">{{ $criteria->weight / 1 }}%</td>
-                                    <td class="px-5 py-3 text-right font-display font-bold text-slate-800">
-                                        {{ $val ? $val->value : '—' }}
+                                    <td class="px-5 py-3 text-muted">{{ $criteria->weight / 1 }}%</td>
+                                    <td class="px-5 py-3 text-right font-display font-bold text-ink">
+                                        {{ $val ? $val->value : 'Belum diisi' }}
                                     </td>
                                 </tr>
                             @endforeach
@@ -266,52 +324,90 @@
         </div>
     </div>
 
-    {{-- Modal Reject Dokumen --}}
-    <div id="modal-reject"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-6">
-            <h3 class="font-display font-bold text-slate-800 text-lg mb-1">Tolak Dokumen</h3>
-            <p class="text-slate-400 text-sm mb-4">Berikan catatan alasan penolakan agar pelamar dapat memperbaikinya.</p>
+    {{-- Modal: dokumen perlu diperbaiki (catatan wajib + tenggat, docs/penyalur.md §4.2) --}}
+    @php
+        $rejectTemplates = [
+            'Foto buram' => 'Foto dokumennya buram, tulisannya tidak terbaca. Upload ulang dengan foto atau scan yang lebih jelas.',
+            'Sudah tidak berlaku' => 'Dokumen ini sudah tidak berlaku. Upload versi yang masih berlaku.',
+            'Bukan dokumen yang diminta' => 'File yang kamu upload bukan dokumen yang diminta. Cek lagi nama dokumennya, lalu upload ulang.',
+            'Terpotong' => 'Ada halaman atau bagian dokumen yang terpotong. Upload ulang versi lengkapnya.',
+            'Nama tidak sesuai' => 'Nama di dokumen tidak sama dengan nama di profilmu. Upload dokumen atas nama kamu sendiri.',
+        ];
+        $revisionOptions = collect(\App\Models\ApplicationDocument::REVISION_DAY_OPTIONS)
+            ->mapWithKeys(fn ($d) => [$d => "{$d} hari (sampai " . now()->addDays($d)->translatedFormat('d M') . ', 23:59)']);
+        $oldRejectDoc = $application->documents->firstWhere('id', (int) old('reject_doc_id'));
+    @endphp
+    <x-modal name="tolak-dokumen" title="Minta pelamar memperbaiki dokumen"
+        :show="$errors->hasAny(['note', 'revision_days']) && $oldRejectDoc">
+        <form id="form-reject" method="POST"
+            action="{{ $oldRejectDoc ? route('penyalur.pelamar.document.reject', $oldRejectDoc->id) : '' }}" class="space-y-4">
+            @csrf
+            <input type="hidden" name="reject_doc_id" id="reject-doc-id" value="{{ old('reject_doc_id') }}">
+            <p class="text-sm">
+                Dokumen: <strong id="reject-doc-name" class="text-ink">{{ $oldRejectDoc?->template->name }}</strong>.
+                Pelamar bakal melihat catatanmu dan bisa upload ulang sampai tenggat. Kalau lewat, lamarannya gugur otomatis.
+            </p>
 
-            <form id="form-reject" method="POST" action="">
+            <fieldset class="min-w-0">
+                <legend class="mb-1.5 text-sm font-semibold text-ink">Pakai alasan yang sering dipakai</legend>
+                <div class="flex flex-wrap gap-2">
+                    @foreach ($rejectTemplates as $label => $text)
+                        <x-button type="button" variant="secondary" data-template="{{ $text }}"
+                            onclick="useRejectTemplate(this)">{{ $label }}</x-button>
+                    @endforeach
+                </div>
+            </fieldset>
+
+            <x-textarea name="note" id="reject-note" label="Catatan untuk pelamar" rows="3" required maxlength="500"
+                placeholder="Contoh: Foto KTP terpotong di bagian bawah, upload ulang versi lengkapnya.">{{ old('note') }}</x-textarea>
+
+            <x-select name="revision_days" label="Tenggat upload ulang" :options="$revisionOptions"
+                :selected="old('revision_days', \App\Models\ApplicationDocument::DEFAULT_REVISION_DAYS)" />
+        </form>
+        <x-slot:footer>
+            <x-button type="button" variant="secondary" x-on:click="close()">Batal</x-button>
+            <x-button form="form-reject" variant="danger">Kirim permintaan perbaikan</x-button>
+        </x-slot:footer>
+    </x-modal>
+
+    {{-- Modal: gugurkan lamaran manual --}}
+    @if ($canDecide)
+        <x-modal name="gugurkan-lamaran" title="Gugurkan lamaran {{ $application->user->name }}?" :show="$errors->has('reason')">
+            <form id="form-disqualify" method="POST" action="{{ route('penyalur.pelamar.disqualify', $application->id) }}"
+                class="space-y-4">
                 @csrf
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Catatan Penolakan <span
-                            class="text-red-500">*</span></label>
-                    <textarea name="note" rows="3" required
-                        placeholder="Contoh: Dokumen tidak terbaca, mohon upload ulang dengan resolusi lebih tinggi."
-                        class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-transparent resize-none"></textarea>
-                </div>
-                <div class="flex gap-3 justify-end">
-                    <button type="button" onclick="closeRejectModal()"
-                        class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">
-                        Batal
-                    </button>
-                    <button type="submit"
-                        class="px-4 py-2 text-sm font-medium bg-red-600 hover:bg-red-700 text-white rounded-xl transition-colors">
-                        Konfirmasi Tolak
-                    </button>
-                </div>
+                <p class="text-sm">
+                    Lamaran ini dikeluarkan dari seleksi dan tidak ikut dihitung SPK. Pelamar bakal membaca alasan yang kamu tulis.
+                    Keputusan ini tidak bisa dibatalkan.
+                </p>
+                <x-textarea name="reason" label="Alasan" rows="3" required maxlength="1000"
+                    placeholder="Contoh: Surat keterangan tidak mampu terbukti bukan atas nama pelamar.">{{ old('reason') }}</x-textarea>
             </form>
-        </div>
-    </div>
+            <x-slot:footer>
+                <x-button type="button" variant="secondary" x-on:click="close()">Batal</x-button>
+                <x-button form="form-disqualify" variant="danger">Gugurkan lamaran</x-button>
+            </x-slot:footer>
+        </x-modal>
+    @endif
 
 @endsection
 
 @section('script')
     <script>
-        function openRejectModal(docId) {
+        function openRejectModal(docId, docName) {
             const base = "{{ url('penyalur/pelamar/document') }}";
             document.getElementById('form-reject').action = `${base}/${docId}/reject`;
-            document.getElementById('modal-reject').classList.remove('hidden');
+            document.getElementById('reject-doc-id').value = docId;
+            document.getElementById('reject-doc-name').textContent = docName;
+            window.dispatchEvent(new CustomEvent('open-modal', { detail: 'tolak-dokumen' }));
         }
 
-        function closeRejectModal() {
-            document.getElementById('modal-reject').classList.add('hidden');
+        // Template ditambahkan di baris baru kalau catatan sudah berisi, supaya tulisan penyalur tidak hilang
+        function useRejectTemplate(button) {
+            const note = document.getElementById('reject-note');
+            const text = button.dataset.template;
+            note.value = note.value.trim() ? `${note.value.trim()}\n${text}` : text;
+            note.focus();
         }
-        // Close on backdrop click
-        document.getElementById('modal-reject').addEventListener('click', function(e) {
-            if (e.target === this) closeRejectModal();
-        });
     </script>
 @endsection

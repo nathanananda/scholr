@@ -1,33 +1,48 @@
-@extends('penyalur.layout.layout')
+@extends('layouts.app')
 
 @section('content')
     <div class="container mx-auto px-4 py-4">
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
             <div>
-                <h2 class="text-2xl font-bold text-gray-800 tracking-tight">Master Data Beasiswa</h2>
-                <p class="text-sm text-gray-500 mt-1">Kelola seluruh program dan kuota beasiswa yang aktif maupun arsip.</p>
+                <h2 class="text-2xl font-bold text-ink tracking-tight">
+                    {{ $showArchived ? 'Arsip Beasiswa' : 'Master Data Beasiswa' }}
+                </h2>
+                <p class="text-sm text-muted mt-1">
+                    @if ($showArchived)
+                        Beasiswa yang kamu arsipkan. Tidak tampil untuk pelamar, datanya tetap tersimpan.
+                        <x-text-link :href="route('penyalur.beasiswa')" class="underline">Kembali ke daftar utama</x-text-link>
+                    @else
+                        Kelola program dan kuota beasiswa yang sedang berjalan.
+                        @if ($archivedCount > 0)
+                            <x-text-link :href="route('penyalur.beasiswa', ['arsip' => 1])" class="underline">Lihat arsip ({{ $archivedCount }})</x-text-link>
+                        @endif
+                    @endif
+                </p>
             </div>
             <a href="{{ route('penyalur.beasiswa.create') }}"
-                class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-4 rounded-lg shadow-sm transition duration-150 ease-in-out flex items-center gap-2">
-                <i class="fa-solid fa-plus text-sm"></i> Tambah Beasiswa
+                class="bg-primary hover:bg-primary-hover text-white font-medium py-2.5 px-4 rounded-lg shadow-sm transition duration-150 ease-in-out flex items-center gap-2">
+                <span class="material-symbols-rounded shrink-0 text-sm" aria-hidden="true">add</span> Tambah Beasiswa
             </a>
         </div>
 
         {{-- Flash message --}}
         @if (session('success'))
             <div
-                class="mb-4 flex items-center gap-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl px-5 py-3 text-sm">
-                <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                class="mb-4 flex items-center gap-3 bg-primary-soft border border-primary/30 text-primary rounded-xl px-5 py-3 text-sm">
+                <span class="material-symbols-rounded shrink-0 text-primary" aria-hidden="true">check_circle</span>
                 {{ session('success') }}
             </div>
         @endif
+        @if (session('error'))
+            <x-alert tone="danger" class="mb-4">{{ session('error') }}</x-alert>
+        @endif
 
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="bg-surface rounded-xl shadow-sm border border-line overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse" id="myTable">
                     <thead>
                         <tr
-                            class="bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            class="bg-subtle border-b border-line text-xs font-semibold text-muted uppercase tracking-wider">
                             <th class="px-6 py-4">Nama Beasiswa</th>
                             <th class="px-6 py-4">Periode Pendaftaran</th>
                             <th class="px-6 py-4">Kuota</th>
@@ -35,66 +50,66 @@
                             <th class="px-6 py-4 text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100 text-sm text-gray-700">
+                    <tbody class="divide-y divide-line text-sm text-ink">
 
                         @forelse ($scholarships as $scholarship)
                             @php
                                 $categoryIcon = match ($scholarship->category) {
                                     'Prestasi' => [
-                                        'icon' => 'fa-graduation-cap',
-                                        'bg' => 'bg-indigo-50',
-                                        'text' => 'text-indigo-600',
+                                        'icon' => 'school',
+                                        'bg' => 'bg-primary-soft',
+                                        'text' => 'text-primary',
                                     ],
                                     'Sosial' => [
-                                        'icon' => 'fa-award',
-                                        'bg' => 'bg-amber-50',
-                                        'text' => 'text-amber-600',
+                                        'icon' => 'workspace_premium',
+                                        'bg' => 'bg-warning-soft',
+                                        'text' => 'text-warning',
                                     ],
                                     'Internal' => [
-                                        'icon' => 'fa-building-columns',
-                                        'bg' => 'bg-blue-50',
-                                        'text' => 'text-blue-600',
+                                        'icon' => 'account_balance',
+                                        'bg' => 'bg-info-soft',
+                                        'text' => 'text-info',
                                     ],
                                     'Eksternal' => [
-                                        'icon' => 'fa-earth-asia',
-                                        'bg' => 'bg-teal-50',
-                                        'text' => 'text-teal-600',
+                                        'icon' => 'public',
+                                        'bg' => 'bg-primary-soft',
+                                        'text' => 'text-primary',
                                     ],
                                     default => [
-                                        'icon' => 'fa-file-invoice',
-                                        'bg' => 'bg-gray-100',
-                                        'text' => 'text-gray-500',
+                                        'icon' => 'receipt_long',
+                                        'bg' => 'bg-subtle',
+                                        'text' => 'text-muted',
                                     ],
                                 };
 
                                 $statusBadge = match ($scholarship->status) {
                                     'Draft' => [
                                         'label' => 'Draft',
-                                        'bg' => 'bg-gray-100',
-                                        'text' => 'text-gray-700',
-                                        'border' => 'border-gray-200',
-                                        'dot' => 'bg-gray-400',
+                                        'bg' => 'bg-subtle',
+                                        'text' => 'text-ink',
+                                        'border' => 'border-line',
+                                        'dot' => 'bg-line-strong',
                                     ],
                                     'Aktif' => [
                                         'label' => 'Aktif',
-                                        'bg' => 'bg-emerald-50',
-                                        'text' => 'text-emerald-700',
-                                        'border' => 'border-emerald-200',
-                                        'dot' => 'bg-emerald-500',
+                                        'bg' => 'bg-primary-soft',
+                                        'text' => 'text-primary',
+                                        'border' => 'border-primary/30',
+                                        'dot' => 'bg-primary',
                                     ],
                                     'Seleksi' => [
                                         'label' => 'Tahap Seleksi (SAW)',
-                                        'bg' => 'bg-amber-50',
-                                        'text' => 'text-amber-700',
-                                        'border' => 'border-amber-200',
-                                        'dot' => 'bg-amber-500',
+                                        'bg' => 'bg-warning-soft',
+                                        'text' => 'text-warning',
+                                        'border' => 'border-sun',
+                                        'dot' => 'bg-sun',
                                     ],
                                     'Selesai' => [
                                         'label' => 'Selesai',
-                                        'bg' => 'bg-gray-100',
-                                        'text' => 'text-gray-700',
-                                        'border' => 'border-gray-200',
-                                        'dot' => 'bg-gray-400',
+                                        'bg' => 'bg-subtle',
+                                        'text' => 'text-ink',
+                                        'border' => 'border-line',
+                                        'dot' => 'bg-line-strong',
                                     ],
                                     'Ditangguhkan' => [
                                         'label' => 'Ditangguhkan admin',
@@ -103,12 +118,19 @@
                                         'border' => 'border-danger-soft',
                                         'dot' => 'bg-danger',
                                     ],
+                                    'Diarsipkan' => [
+                                        'label' => 'Diarsipkan',
+                                        'bg' => 'bg-neutral-soft',
+                                        'text' => 'text-neutral',
+                                        'border' => 'border-line',
+                                        'dot' => 'bg-neutral',
+                                    ],
                                     default => [
                                         'label' => $scholarship->status,
-                                        'bg' => 'bg-gray-100',
-                                        'text' => 'text-gray-700',
-                                        'border' => 'border-gray-200',
-                                        'dot' => 'bg-gray-400',
+                                        'bg' => 'bg-subtle',
+                                        'text' => 'text-ink',
+                                        'border' => 'border-line',
+                                        'dot' => 'bg-line-strong',
                                     ],
                                 };
                                 // Draft yang sedang/pernah direview admin (mode moderasi "sebelum tayang").
@@ -119,18 +141,18 @@
                                 }
                             @endphp
 
-                            <tr class="hover:bg-gray-50 transition duration-150">
+                            <tr class="hover:bg-subtle transition duration-150">
 
                                 {{-- Nama & Kategori --}}
                                 <td class="px-6 py-4">
                                     <div class="flex items-center gap-3">
                                         <div
                                             class="w-10 h-10 {{ $categoryIcon['bg'] }} rounded-lg flex items-center justify-center {{ $categoryIcon['text'] }}">
-                                            <i class="fa-solid {{ $categoryIcon['icon'] }} text-lg"></i>
+                                            <span class="material-symbols-rounded shrink-0 text-lg" aria-hidden="true">{{ $categoryIcon['icon'] }}</span>
                                         </div>
                                         <div>
-                                            <span class="font-semibold text-gray-900 block">{{ $scholarship->name }}</span>
-                                            <span class="text-xs text-gray-500">Kategori:
+                                            <span class="font-semibold text-ink block">{{ $scholarship->name }}</span>
+                                            <span class="text-xs text-muted">Kategori:
                                                 {{ $scholarship->category }}</span>
                                         </div>
                                     </div>
@@ -140,18 +162,18 @@
                                 <td class="px-6 py-4">
                                     <div class="flex flex-col">
                                         @if ($scholarship->status === 'Selesai')
-                                            <span class="font-medium text-gray-400">Selesai pada</span>
-                                            <span class="text-xs text-gray-500">
+                                            <span class="font-medium text-muted">Selesai pada</span>
+                                            <span class="text-xs text-muted">
                                                 {{ \Carbon\Carbon::parse($scholarship->end_date)->format('d M Y') }}
                                             </span>
                                         @else
-                                            <span class="font-medium text-gray-800">
+                                            <span class="font-medium text-ink">
                                                 {{ \Carbon\Carbon::parse($scholarship->start_date)->format('d M Y') }}
                                             </span>
                                             @if ($scholarship->status === 'Seleksi')
-                                                <span class="text-xs text-rose-500 font-medium">Pendaftaran Ditutup</span>
+                                                <span class="text-xs text-danger font-medium">Pendaftaran Ditutup</span>
                                             @else
-                                                <span class="text-xs text-gray-400">
+                                                <span class="text-xs text-muted">
                                                     s/d {{ \Carbon\Carbon::parse($scholarship->end_date)->format('d M Y') }}
                                                 </span>
                                             @endif
@@ -162,9 +184,9 @@
                                 {{-- Kuota --}}
                                 <td class="px-6 py-4">
                                     <div
-                                        class="flex items-center gap-1 {{ $scholarship->status === 'Selesai' ? 'text-gray-400' : '' }}">
-                                        <span class="font-semibold text-gray-900">{{ $scholarship->quota }}</span>
-                                        <span class="text-gray-400">orang</span>
+                                        class="flex items-center gap-1 {{ $scholarship->status === 'Selesai' ? 'text-muted' : '' }}">
+                                        <span class="font-semibold text-ink">{{ $scholarship->quota }}</span>
+                                        <span class="text-muted">orang</span>
                                     </div>
                                 </td>
 
@@ -183,53 +205,54 @@
                                     <div class="inline-flex items-center gap-2">
 
                                         @if ($scholarship->status === 'Seleksi')
-                                            <a href="" title="Proses Hitung SAW"
-                                                class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-medium text-xs py-1.5 px-3 rounded-md transition flex items-center gap-1">
-                                                <i class="fa-solid fa-calculator"></i> Hitung SPK
+                                            <a href="{{ route('penyalur.pelamar.show', $scholarship->id) }}" title="Hitung SPK"
+                                                class="bg-primary-soft text-primary hover:bg-primary-soft font-medium text-xs py-1.5 px-3 rounded-md transition flex items-center gap-1">
+                                                <span class="material-symbols-rounded shrink-0" aria-hidden="true">calculate</span> Hitung SPK
                                             </a>
                                         @endif
 
                                         @if ($scholarship->status === 'Selesai')
-                                            <a href="" title="Lihat Laporan"
-                                                class="text-gray-600 hover:text-gray-900 font-medium text-xs py-1.5 px-3 border border-gray-300 rounded-md hover:bg-gray-50 transition flex items-center gap-1 ml-auto">
-                                                <i class="fa-solid fa-print"></i> Laporan
+                                            <a href="{{ route('penyalur.pelamar.ranking', $scholarship->id) }}" title="Lihat hasil seleksi"
+                                                class="text-muted hover:text-ink font-medium text-xs py-1.5 px-3 border border-line-strong rounded-md hover:bg-subtle transition flex items-center gap-1 ml-auto">
+                                                <span class="material-symbols-rounded shrink-0" aria-hidden="true">leaderboard</span> Hasil seleksi
                                             </a>
                                         @endif
 
                                         @if (in_array($scholarship->status, ['Draft', 'Aktif']))
                                             <a href="{{ route('penyalur.beasiswa.criteria', $scholarship->id) }}"
                                                 title="Atur Kriteria SPK"
-                                                class="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition">
-                                                <i class="fa-solid fa-sliders fa-fw"></i>
+                                                class="p-2 text-warning hover:bg-warning-soft rounded-lg transition">
+                                                <span class="material-symbols-rounded shrink-0" aria-hidden="true">tune</span>
                                             </a>
                                         @endif
 
-                                        @if ($scholarship->status !== 'Selesai')
+                                        @if (!in_array($scholarship->status, ['Selesai', 'Diarsipkan', 'Ditangguhkan']))
                                             <a href="{{ route('penyalur.beasiswa.edit', $scholarship->id) }}"
                                                 title="Edit Beasiswa"
-                                                class="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition">
-                                                <i class="fa-solid fa-pen-to-square fa-fw"></i>
+                                                class="p-2 text-info hover:bg-info-soft rounded-lg transition">
+                                                <span class="material-symbols-rounded shrink-0" aria-hidden="true">edit</span>
                                             </a>
                                         @endif
 
-                                        @if ($scholarship->status === 'Draft')
+                                        {{-- Beasiswa berpelamar tidak bisa dihapus (docs/penyalur.md §3.4) --}}
+                                        @if ($scholarship->status === 'Draft' && $scholarship->applications_count === 0)
                                             <form action="{{ route('penyalur.beasiswa.destroy', $scholarship->id) }}"
                                                 method="POST"
-                                                onsubmit="return confirm('Yakin ingin menghapus beasiswa ini?')">
+                                                onsubmit="return confirm('Hapus beasiswa ini? Semua kriteria dan dokumen syaratnya ikut terhapus.')">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" title="Hapus"
-                                                    class="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition">
-                                                    <i class="fa-solid fa-trash fa-fw"></i>
+                                                    class="p-2 text-danger hover:bg-danger-soft rounded-lg transition">
+                                                    <span class="material-symbols-rounded shrink-0" aria-hidden="true">delete</span>
                                                 </button>
                                             </form>
                                         @endif
 
                                         <a href="{{ route('penyalur.beasiswa.show', $scholarship->id) }}"
                                             title="Lihat Detail"
-                                            class="p-2 text-gray-600 hover:bg-gray-50 rounded-lg transition">
-                                            <i class="fa-solid fa-eye fa-fw"></i>
-
+                                            class="p-2 text-muted hover:bg-subtle rounded-lg transition">
+                                            <span class="material-symbols-rounded shrink-0" aria-hidden="true">visibility</span>
+                                        </a>
 
                                     </div>
                                 </td>
@@ -238,13 +261,17 @@
                         @empty
                             <tr>
                                 <td colspan="5" class="px-6 py-16 text-center">
-                                    <div class="flex flex-col items-center gap-3 text-gray-400">
-                                        <i class="fa-solid fa-folder-open text-4xl"></i>
-                                        <p class="text-sm font-medium">Belum ada data beasiswa</p>
-                                        <a href="{{ route('penyalur.beasiswa.create') }}"
-                                            class="text-indigo-600 hover:underline text-xs font-medium">
-                                            + Tambah beasiswa pertama
-                                        </a>
+                                    <div class="flex flex-col items-center gap-3 text-muted">
+                                        <span class="material-symbols-rounded shrink-0 text-4xl" aria-hidden="true">folder_open</span>
+                                        @if ($showArchived)
+                                            <p class="text-sm font-medium">Belum ada beasiswa yang diarsipkan</p>
+                                        @else
+                                            <p class="text-sm font-medium">Belum ada data beasiswa</p>
+                                            <a href="{{ route('penyalur.beasiswa.create') }}"
+                                                class="text-primary hover:underline text-xs font-medium">
+                                                + Tambah beasiswa pertama
+                                            </a>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
@@ -256,6 +283,13 @@
         </div>
     </div>
 @endsection
+
+@push('head')
+    {{-- DataTables butuh jQuery; hanya dimuat di halaman yang memakainya (design.md §11). Dimuat di head karena script inisialisasi halaman jalan sebelum stack scripts. --}}
+    <link rel="stylesheet" href="https://cdn.datatables.net/2.3.8/css/dataTables.dataTables.css">
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://cdn.datatables.net/2.3.8/js/dataTables.js"></script>
+@endpush
 
 @section('script')
     <script>

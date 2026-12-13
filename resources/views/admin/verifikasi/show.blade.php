@@ -115,12 +115,12 @@
                 @if ($profile->pic_id_card_path)
                     @php $ext = pathinfo($profile->pic_id_card_path, PATHINFO_EXTENSION); @endphp
                     @if (in_array(strtolower($ext), ['jpg', 'jpeg', 'png']))
-                        <a href="{{ Storage::url($profile->pic_id_card_path) }}" target="_blank">
-                            <img src="{{ Storage::url($profile->pic_id_card_path) }}" alt="KTP PIC"
+                        <a href="{{ route('admin.verifikasi-penyalur.ktp', $profile->id) }}" target="_blank" rel="noopener" data-no-skeleton>
+                            <img src="{{ route('admin.verifikasi-penyalur.ktp', $profile->id) }}" alt="KTP PIC"
                                 class="w-full rounded-xl border border-slate-200 object-cover hover:opacity-90 transition-opacity">
                         </a>
                     @else
-                        <a href="{{ Storage::url($profile->pic_id_card_path) }}" target="_blank"
+                        <a href="{{ route('admin.verifikasi-penyalur.ktp', $profile->id) }}" target="_blank" rel="noopener" data-no-skeleton
                             class="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 transition-colors">
                             <i class="fa-solid fa-file-pdf text-red-500 text-xl"></i>
                             <span class="text-sm text-teal-600 font-medium hover:underline">Lihat File KTP</span>

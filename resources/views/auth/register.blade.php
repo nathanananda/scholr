@@ -58,6 +58,12 @@
         <x-field name="password" label="Password" type="password" autocomplete="new-password"
             hint="Minimal 8 karakter." required />
 
+        <x-checkbox name="consent" :checked="old('consent')">
+            Saya sudah membaca dan setuju dengan
+            <x-text-link :href="route('legal.syarat')" target="_blank">Syarat &amp; Ketentuan</x-text-link> dan
+            <x-text-link :href="route('legal.privasi')" target="_blank">Kebijakan Privasi</x-text-link> Scholr.
+        </x-checkbox>
+
         <x-button size="lg" class="w-full" x-bind:disabled="loading">
             <span x-text="loading ? 'Lagi bikin akun…' : 'Bikin akun'">Bikin akun</span>
         </x-button>

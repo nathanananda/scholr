@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AdminActivityLog;
 use App\Models\Scholarships;
-use App\Support\AdminNotice;
+use App\Support\UserNotice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +36,7 @@ class ReviewBeasiswaAdminController extends Controller
         DB::transaction(function () use ($scholarship) {
             $scholarship->update([
                 'status' => 'Aktif',
+                'published_at' => now(),
                 'review_status' => 'disetujui',
                 'review_note' => null,
                 'reviewed_at' => now(),
@@ -44,7 +45,7 @@ class ReviewBeasiswaAdminController extends Controller
 
             AdminActivityLog::record('review.setujui', 'beasiswa', $scholarship->id, $scholarship->name);
 
-            AdminNotice::send($scholarship->penyalur, 'scholarship_review', 'Beasiswamu sudah tayang',
+            UserNotice::send($scholarship->penyalur, 'scholarship_review', 'Beasiswamu sudah tayang',
                 "Admin Scholr menyetujui {$scholarship->name}. Beasiswanya sekarang berstatus Buka dan bisa dilamar.",
                 actionUrl: route('penyalur.beasiswa.show', $scholarship), actionLabel: 'Lihat beasiswa');
         });
@@ -75,8 +76,8 @@ class ReviewBeasiswaAdminController extends Controller
 
             AdminActivityLog::record('review.tolak', 'beasiswa', $scholarship->id, $scholarship->name, $request->review_note);
 
-            AdminNotice::send($scholarship->penyalur, 'scholarship_review', 'Beasiswamu perlu diperbaiki dulu',
-                "Admin Scholr belum menyetujui {$scholarship->name}. Perbaiki sesuai catatan, lalu ubah statusnya ke Aktif untuk mengirim ulang.",
+            UserNotice::send($scholarship->penyalur, 'scholarship_review', 'Beasiswamu perlu diperbaiki dulu',
+                "Admin Scholr belum menyetujui {$scholarship->name}. Perbaiki sesuai catatan, lalu klik Terbitkan lagi untuk mengirim ulang.",
                 reason: $request->review_note,
                 actionUrl: route('penyalur.beasiswa.edit', $scholarship), actionLabel: 'Perbaiki beasiswa');
         });

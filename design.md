@@ -89,6 +89,15 @@ Semua pasangan teks/latar sudah dicek kontras ≥ 4,5:1.
 | | `under_review` | Lagi diseleksi | warning |
 | | `accepted` | Diterima 🎉 | success (+ aksen `sun` di detail) |
 | | `rejected` | Belum lolos | danger |
+| | `disqualified` | Gugur administrasi | danger (+ ikon `block`). Selalu tampil bersama alasannya |
+| | `shortlisted` | Tahap lanjutan | info (+ ikon `groups`) |
+| | `offered` | Menunggu konfirmasi | sun (+ ikon `hourglass_top`). Satu-satunya momen `sun` di halaman lamaran: penerima harus menjawab sebelum batas waktu |
+| | `waitlisted` | Cadangan | info (+ ikon `format_list_numbered`), selalu bersama nomor urutnya |
+| | `declined` | Tawaran ditolak | neutral. Keputusan penerima sendiri, jadi bukan warna bahaya |
+| | `terminated` | Dihentikan | danger (+ ikon `block`). Selalu tampil bersama alasannya |
+| | (sebelum `announced_at`) | Hasil `offered`/`waitlisted`/`accepted`/`declined`/`rejected` tampil sebagai **Lagi diseleksi** ke pelamar (`Application::publicStatus()`) | warning |
+| `disbursements.status` | `scheduled` / `disbursed` / `received` / `cancelled` | Terjadwal / Sudah dicairkan / Sudah diterima / Dibatalkan | neutral / info / success / danger |
+| `monitoring_reports.decision` | `lanjut` / `peringatan` / `hentikan` | Lanjut / Peringatan / Dihentikan | success / warning / danger |
 | `application_document.status` | `uploaded` | Menunggu dicek | info |
 | | `approved` | Valid | success |
 | | `rejected` | Perlu diperbaiki | danger |
@@ -97,6 +106,7 @@ Semua pasangan teks/latar sudah dicek kontras ≥ 4,5:1.
 | | `Seleksi` | Seleksi | warning |
 | | `Selesai` | Selesai | neutral |
 | | `Ditangguhkan` | Ditangguhkan | danger (+ ikon `pause_circle`) |
+| | `Diarsipkan` | Diarsipkan | neutral (+ ikon `inventory_2`). Dipilih penyalur sendiri, jadi tidak memakai warna peringatan |
 | `users.status` | `active` / `suspended` | Aktif / Di-suspend | success / danger (+ ikon `block`) |
 | `reports.status` | `baru` / `diproses` / `selesai` / `ditolak` | Baru / Diproses / Selesai / Ditolak | info / warning / success (+ ikon) / neutral |
 | `scholarships.review_status` (hanya saat `Draft`) | `menunggu` / `ditolak` | Menunggu review / Perlu diperbaiki | info / warning |
@@ -302,7 +312,7 @@ Semua komponen reusable ada di **satu folder: `resources/views/components/`** da
 | Komponen | Pakai untuk | Contoh singkat |
 |---|---|---|
 | `x-chip` | Label kecil, tone `success` `warning` `danger` `info` `neutral` `primary` `sun` | `<x-chip tone="sun" icon="event">Tutup 3 hari lagi</x-chip>` |
-| `x-status-chip` | Status dari enum database (pemetaan §2.4). `type`: `application` `document` `scholarship` `verification` `report` | `<x-status-chip type="document" :status="$doc->status" />` |
+| `x-status-chip` | Status dari enum database (pemetaan §2.4). `type`: `application` `document` `scholarship` `verification` `report` `disbursement` `monitoring` | `<x-status-chip type="document" :status="$doc->status" />` |
 | `x-alert` | Pesan inline di halaman (`success` `info` `warning` `danger`) | `<x-alert tone="warning" title="SPK belum bisa dijalankan">...</x-alert>` |
 | `x-toast` | Flash session (`success`, `info`, `error`). Pasang **sekali** di layout aplikasi | `<x-toast />` |
 | `x-empty-state` | Data kosong: judul + alasan + aksi | `<x-empty-state title="..." icon="school">...<x-slot:action>...</x-slot:action></x-empty-state>` |
@@ -335,7 +345,20 @@ Semua field: label selalu terlihat, border `line-strong`, tinggi 44px, teks 16px
 | `x-modal` | Dialog. Buka `$dispatch('open-modal', 'nama')`, tutup Esc/latar/tombol, fokus terkunci. `:show="true"` membuka modal saat halaman dimuat, dipakai agar form di dalam modal yang gagal validasi langsung terlihat lagi | `<x-modal name="hapus" title="Hapus beasiswa ini?" :show="$errors->has('note')">...</x-modal>` |
 
 ### Bagian dari `layouts/app`
-Sidebar (bisa diciutkan, jadi drawer di bawah 1024px), topbar, panel notifikasi, toast, dan skeleton pindah halaman sudah terpasang di `resources/views/layouts/app.blade.php`. Menu per role diatur di `App\View\Composers\SidebarComposer` (hanya halaman yang sudah ada). Bottom navigation penerima dibuat saat halaman penerima dimigrasi.
+Sidebar (bisa diciutkan, jadi drawer di bawah 1024px), topbar, panel notifikasi, toast, dan skeleton pindah halaman sudah terpasang di `resources/views/layouts/app.blade.php`. Menu per role diatur di `App\View\Composers\SidebarComposer` (hanya halaman yang sudah ada). Ketiga role (admin, penyalur, penerima) memakai layout ini; menu penyalur yang belum terverifikasi hanya berisi Profil lembaga dan Laporan. Penerima memakai drawer yang sama di mobile (belum ada bottom navigation, ditunda sampai dicek di HP sungguhan).
+
+### Bagian halaman lain (bukan komponen `x-*`)
+Dipakai lebih dari satu halaman, tapi berupa layout/partial karena isinya terikat data tertentu:
+
+| Bagian | Lokasi | Dipakai di |
+|---|---|---|
+| Layout publik (header masuk/daftar + footer legal) | `layouts/public` | Daftar & detail beasiswa publik |
+| Kartu beasiswa | `beasiswa/partials/card` | Daftar beasiswa publik & penerima |
+| Filter + daftar beasiswa | `beasiswa/partials/list` | Daftar beasiswa publik & penerima |
+| Detail beasiswa | `beasiswa/partials/detail` (+ panel aksi `$applyPanel`) | Detail publik, detail penerima, pratinjau penyalur |
+| Paginasi | `vendor/pagination/tailwind` | Semua `->links()`. Menggantikan tampilan bawaan Laravel yang memakai warna `gray-*` |
+| Halaman error | `errors/layout` + `errors/{403,404,419,429,500,503}` | Otomatis oleh Laravel. Tanpa composer/query DB supaya tetap tampil saat DB bermasalah |
+| Halaman legal | `legal/page` + `legal/privasi`, `legal/syarat` | Draf, bagian `[ISI: ...]` diisi pemilik project |
 
 ## 10. State Wajib
 

@@ -69,6 +69,11 @@ class Report extends Model
             'hint' => 'Kamu merasa beasiswamu tidak melanggar aturan dan ingin admin meninjaunya lagi.',
             'roles' => ['penyalur'], 'subject' => 'beasiswa_ditangguhkan', 'urgent' => false, 'appeal' => true,
         ],
+        'banding_penghentian' => [
+            'label' => 'Banding penghentian beasiswa',
+            'hint' => 'Penyalur menghentikan beasiswamu dan kamu merasa keputusannya keliru. Admin akan meninjau laporan monitoringmu bersama penyalur.',
+            'roles' => ['penerima'], 'subject' => 'lamaran_dihentikan', 'urgent' => false, 'appeal' => true,
+        ],
         'kritik_saran' => [
             'label' => 'Kritik & saran',
             'hint' => 'Masukan apa pun soal Scholr: fitur yang membingungkan, error, atau ide.',
@@ -173,12 +178,18 @@ class Report extends Model
                     ->orWhereIn('id', $user->applications()->pluck('scholarship_id')))
                 ->orderBy('name')->get()->mapWithKeys(fn ($s) => [$s->id => $label($s)]),
 
+            // Hanya hasil yang sudah diumumkan (docs/penyalur.md §4.3).
             'lamaran' => $user->applications()->with('scholarship.penyalur.penyalurProfile')
-                ->whereIn('status', ['accepted', 'rejected'])->get()
+                ->whereIn('status', ['accepted', 'rejected', 'declined', 'terminated'])
+                ->whereHas('scholarship', fn ($q) => $q->whereNotNull('announced_at'))->get()
                 ->mapWithKeys(fn ($a) => [$a->id => $a->scholarship ? $label($a->scholarship) : 'Beasiswa dihapus']),
 
             'lamaran_diterima' => $user->applications()->with('scholarship.penyalur.penyalurProfile')
                 ->where('status', 'accepted')->get()
+                ->mapWithKeys(fn ($a) => [$a->id => $a->scholarship ? $label($a->scholarship) : 'Beasiswa dihapus']),
+
+            'lamaran_dihentikan' => $user->applications()->with('scholarship.penyalur.penyalurProfile')
+                ->where('status', 'terminated')->get()
                 ->mapWithKeys(fn ($a) => [$a->id => $a->scholarship ? $label($a->scholarship) : 'Beasiswa dihapus']),
 
             // Pelamar di beasiswa milik penyalur ini.
@@ -206,7 +217,7 @@ class Report extends Model
     {
         return match (self::CATEGORIES[$category]['subject'] ?? null) {
             'beasiswa', 'beasiswa_ditangguhkan' => 'beasiswa',
-            'lamaran', 'lamaran_diterima', 'pelamar' => 'lamaran',
+            'lamaran', 'lamaran_diterima', 'lamaran_dihentikan', 'pelamar' => 'lamaran',
             'penyalur' => 'penyalur',
             'akun' => 'akun',
             default => null,

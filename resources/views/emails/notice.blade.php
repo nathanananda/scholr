@@ -5,7 +5,7 @@ Halo, {{ $recipientName }}.
 
 @if ($reason)
 <x-mail::panel>
-**Catatan dari admin Scholr:**<br>
+**{{ $reasonLabel }}:**<br>
 {{ $reason }}
 </x-mail::panel>
 @endif

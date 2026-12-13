@@ -1,4 +1,5 @@
-@extends(auth()->user()->role . '.layout.layout')
+{{-- Penerima masih memakai layout lamanya; role lain sudah pindah ke layouts.app (design.md §7). --}}
+@extends('layouts.app')
 
 @section('title', 'Laporan & bantuan')
 

@@ -72,7 +72,7 @@ Legenda status: ✅ sudah ada · ⚠️ sebagian · ❌ belum ada
 | Penyalur melaporkan pelamar | ✅ | Kategori "Dugaan dokumen palsu", hanya pelamar di beasiswa miliknya |
 | Kritik & saran umum dari penerima maupun penyalur | ✅ | Wajib login (keputusan §3.5) |
 | Penerima melaporkan dana beasiswa belum masuk | ⚠️ | Penerima yang diterima bisa melapor. Admin membuka thread terpisah ke penyalur ("Minta konfirmasi penyalur", kategori `konfirmasi_dana`) dan penyalur membalas dengan bukti transfer sebagai lampiran. Belum ada catatan pencairan terstruktur karena fitur penyaluran dana (`docs/penyalur.md` §4.4) belum dibangun |
-| Banding penerima atas penghentian beasiswa | ❌ | Menunggu fitur monitoring penerima (`docs/penyalur.md` §4.4). Tinggal tambah kategori di `Report::CATEGORIES` |
+| Banding penerima atas penghentian beasiswa | ✅ | Kategori `banding_penghentian` di `Report::CATEGORIES` |
 | Banding atas penolakan verifikasi, penangguhan beasiswa, atau suspend akun | ✅ | Kategori banding (`is_appeal`). Banding suspend lewat `/banding-akun`: dibuka hanya setelah email & password terbukti benar di login, karena pemilik akun tidak bisa masuk. Admin menerima banding langsung dari laporan: verifikasi ulang, pulihkan beasiswa, aktifkan akun |
 | Isi laporan: kategori, deskripsi, lampiran bukti, tautan ke objek yang dilaporkan | ✅ | Lampiran JPG/PNG/PDF maks. 5 MB di disk `local` (privat), diunduh lewat `laporan.lampiran` |
 | Status laporan: `Baru` → `Diproses` → `Selesai` / `Ditolak` | ✅ | Menutup laporan wajib dengan catatan untuk pelapor. Laporan mendesak (pungutan biaya, dokumen palsu) di urutan teratas |
@@ -125,7 +125,7 @@ Temuan dari kode saat ini. Harus beres sebelum fitur admin lain ditambah.
 
 1. ✅ **Route belum dicek role-nya.** *Selesai: middleware `role` (`EnsureUserRole`) di grup admin, penyalur, penerima. Route notifikasi penyalur sementara juga terbuka untuk penerima (`docs/penerima.md` §3.10).* `/admin/*` dan `/penerima/*` hanya dilindungi `auth`. Penerima atau penyalur yang login bisa membuka halaman admin dan meng-approve penyalur, termasuk dirinya sendiri. Perlu middleware role (mis. `role:admin`) di setiap grup route.
 2. ✅ **Status suspend belum ditegakkan.** *Selesai: dicek di `AuthController@authenticate` dan middleware `active` (`EnsureUserActive`).* User `suspended` masih bisa login. Perlu dicek di `AuthController@authenticate` dan lewat middleware untuk sesi yang sudah berjalan.
-3. **Logout masih `GET`.** Sebaiknya `POST` dengan CSRF agar tidak bisa dipicu dari link luar. (Layout baru sudah memakai `POST`; route `GET` lama masih dipertahankan untuk layout penyalur/penerima yang belum dimigrasi.)
+3. ~~**Logout masih `GET`.**~~ Selesai 12 Desember 2026: route `GET /logout` dihapus, semua layout memakai form `POST` + CSRF.
 
 ---
 
@@ -151,7 +151,7 @@ Sesuai `.claude/rules/database.md`: Claude hanya membuat file migration, pemilik
 | Fase | Isi | Status |
 |---|---|---|
 | 0 | Layout admin & dashboard baru mengikuti `design.md` | ✅ |
-| 1 | Prasyarat keamanan (§4): middleware role, cek suspend, logout `POST` | ⚠️ Tinggal logout `POST` |
+| 1 | Prasyarat keamanan (§4): middleware role, cek suspend, logout `POST` | ✅ (logout `POST` 12 Desember 2026) |
 | 2 | Log aktivitas admin (§2.6). Dibangun lebih dulu supaya semua fitur berikutnya langsung tercatat | ✅ |
 | 3 | Moderasi akun: suspend & aktifkan kembali (§2.3) | ✅ |
 | 4 | Moderasi beasiswa: tangguhkan, pulihkan, mode moderasi (§2.2) | ✅ |

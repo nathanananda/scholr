@@ -7,7 +7,9 @@ use App\Models\Application;
 use App\Models\ApplicationCriteriaValue;
 use App\Models\ApplicationDocument;
 use App\Models\ApplicationStatusLog;
+use App\Models\PenerimaProfile;
 use App\Models\Scholarships;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -16,42 +18,17 @@ class BeasiswaPenerimaController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Scholarships::with([
-            'penyalur.penyalurProfile',
-        ])
-            ->where('status', 'Aktif')
-            ->orderByDesc('created_at');
+        $scholarships = Scholarships::browse($request->only('q', 'jenjang', 'kategori', 'open', 'sort'))
+            ->paginate(12)->withQueryString();
 
-        // Filter jenjang pendidikan
-        if ($request->filled('jenjang')) {
-            $query->whereJsonContains('education_levels', $request->jenjang);
-        }
+        $userApplications = Application::where('user_id', Auth::id())->pluck('scholarship_id');
+        $profile = Auth::user()->penerimaProfile;
 
-        // Filter sedang dibuka
-        if ($request->boolean('open')) {
-            $query->where('start_date', '<=', now())
-                ->where('end_date', '>=', now());
-        }
+        // Label "kamu memenuhi syarat" per beasiswa (docs/penerima.md §4.3)
+        $eligibility = $scholarships->getCollection()
+            ->mapWithKeys(fn ($s) => [$s->id => $s->eligibilityFailures($profile) === []]);
 
-        // Search by name or organization
-        if ($request->filled('q')) {
-            $q = $request->q;
-            $query->where(function ($sub) use ($q) {
-                $sub->where('name', 'like', "%{$q}%")
-                    ->orWhereHas('penyalur.penyalurProfile', function ($p) use ($q) {
-                        $p->where('organization_name', 'like', "%{$q}%");
-                    });
-            });
-        }
-
-        $scholarships = $query->paginate(10)->withQueryString();
-
-        // Beasiswa yang sudah dilamar oleh user ini
-        $userApplications = Application::where('user_id', Auth::id())
-            ->pluck('scholarship_id');
-
-
-        return view('penerima.beasiswa.index', compact('scholarships', 'userApplications'));
+        return view('penerima.beasiswa.index', compact('scholarships', 'userApplications', 'eligibility'));
     }
 
     public function show(string $slug)
@@ -59,6 +36,7 @@ class BeasiswaPenerimaController extends Controller
         $scholarship = Scholarships::with([
             'penyalur.penyalurProfile',
             'criteria.ranges',
+            'criteria.proofDocument',
             'documents',
             'faqs' => fn($q) => $q->orderBy('order'),
         ])
@@ -70,7 +48,11 @@ class BeasiswaPenerimaController extends Controller
             ->where('scholarship_id', $scholarship->id)
             ->first();
 
-        return view('penerima.beasiswa.show', compact('scholarship', 'userApplication'));
+        // Syarat kelayakan (docs/penyalur.md §4.1): pelamar yang tidak memenuhi tidak bisa melamar.
+        $eligibilityFailures = $scholarship->eligibilityFailures(Auth::user()->penerimaProfile);
+        $missingProfile = PenerimaProfile::missingItems(Auth::user(), Auth::user()->penerimaProfile);
+
+        return view('penerima.beasiswa.show', compact('scholarship', 'userApplication', 'eligibilityFailures', 'missingProfile'));
     }
 
 
@@ -82,29 +64,15 @@ class BeasiswaPenerimaController extends Controller
     {
         $scholarship = Scholarships::with([
             'criteria.ranges',
+            'criteria.proofDocument',
             'documents',
         ])
             ->where('id', $slug)
             ->where('status', 'Aktif')
             ->firstOrFail();
 
-        // Guard: sudah mendaftar
-        $exists = Application::where('user_id', Auth::id())
-            ->where('scholarship_id', $scholarship->id)
-            ->exists();
-
-        if ($exists) {
-            return redirect()->route('penerima.beasiswa.show', $slug)
-                ->with('info', 'Kamu sudah mendaftar beasiswa ini.');
-        }
-
-        // Guard: pendaftaran ditutup
-        $isOpen = $scholarship->start_date <= now()
-            && $scholarship->end_date >= now();
-
-        if (!$isOpen) {
-            return redirect()->route('penerima.beasiswa.show', $slug)
-                ->with('error', 'Pendaftaran beasiswa ini sudah ditutup.');
+        if ($blocked = $this->applyGuard($scholarship)) {
+            return $blocked;
         }
 
         return view('penerima.beasiswa.apply', compact('scholarship'));
@@ -116,23 +84,24 @@ class BeasiswaPenerimaController extends Controller
      */
     public function store(Request $request, string $slug)
     {
-        $scholarship = Scholarships::with(['criteria.ranges', 'documents'])
+        $scholarship = Scholarships::with(['criteria.ranges', 'criteria.proofDocument', 'documents'])
             ->where('id', $slug)
             ->where('status', 'Aktif')
             ->firstOrFail();
 
-        // Guard: sudah mendaftar
-        if (Application::where('user_id', Auth::id())
-            ->where('scholarship_id', $scholarship->id)
-            ->exists()
-        ) {
-            return redirect()->route('penerima.beasiswa.show', $slug)
-                ->with('info', 'Kamu sudah mendaftar beasiswa ini.');
+        if ($blocked = $this->applyGuard($scholarship)) {
+            return $blocked;
         }
 
+        // Draft: dokumen boleh menyusul lewat halaman Persyaratan, lalu dikirim dari sana (docs/penerima.md §4.4)
+        $isDraft = $request->input('action') === 'draft';
+
         // ---------- Build validation rules ----------
-        $rules    = ['confirm' => 'accepted'];
-        $messages = [];
+        $rules    = ['confirm' => 'accepted', 'consent' => 'accepted'];
+        $messages = [
+            'confirm.accepted' => 'Centang dulu pernyataan bahwa data yang kamu isi benar.',
+            'consent.accepted' => 'Centang dulu persetujuan berbagi data dengan penyalur beasiswa ini.',
+        ];
 
         foreach ($scholarship->criteria as $criterion) {
             $key = "criteria.{$criterion->id}";
@@ -151,30 +120,27 @@ class BeasiswaPenerimaController extends Controller
 
         foreach ($scholarship->documents as $doc) {
             $key     = "documents.{$doc->id}";
-            $formats = collect($doc->allowed_formats ?? ['pdf'])
-                ->map(fn($f) => strtolower($f))
-                ->implode(',');
+            $formats = $doc->formats();
             $maxKb   = $doc->max_size_kb ?? 2048;
 
-            $rules[$key] = ($doc->is_required ? 'required' : 'nullable')
-                . "|file|mimetypes:" . $this->formatsToMimes($doc->allowed_formats ?? ['pdf'])
-                . "|max:{$maxKb}";
+            $rules[$key] = ($doc->is_required && ! $isDraft ? 'required|' : 'nullable|').$doc->fileRule();
 
             $messages[$key . '.required']  = "Dokumen \"{$doc->name}\" wajib diupload.";
             $messages[$key . '.max']       = "Ukuran file \"{$doc->name}\" melebihi batas " . number_format($maxKb / 1024, 1) . " MB.";
-            $messages[$key . '.mimetypes'] = "Format file \"{$doc->name}\" tidak didukung. Gunakan: " . strtoupper(implode(', ', $doc->allowed_formats ?? ['PDF'])) . ".";
+            $messages[$key . '.mimetypes'] = "Format file \"{$doc->name}\" tidak didukung. Gunakan: " . strtoupper(implode(', ', $formats)) . ".";
         }
 
         $request->validate($rules, $messages);
 
         // ---------- Save inside transaction ----------
-        DB::transaction(function () use ($request, $scholarship) {
+        $application = DB::transaction(function () use ($request, $scholarship, $isDraft) {
             // 1. Create application
             $application = Application::create([
                 'scholarship_id' => $scholarship->id,
                 'user_id'        => Auth::id(),
-                'status'         => 'submitted',
-                'submitted_at'   => now(),
+                'status'         => $isDraft ? 'draft' : 'submitted',
+                'submitted_at'   => $isDraft ? null : now(),
+                'consented_at'   => now(),
             ]);
 
             // 2. Save criteria values
@@ -219,7 +185,8 @@ class BeasiswaPenerimaController extends Controller
                     'scholarship_document_id'  => $doc->id,
                     'file_path'                => $path,
                     'original_filename'        => $file->getClientOriginalName(),
-                    'file_size_kb'             => (int) ceil($file->getSize() / 1024),
+                    'mime_type'                => $file->getMimeType(),
+                    'size_kb'                  => (int) ceil($file->getSize() / 1024),
                     'status'                   => 'uploaded',
                 ]);
             }
@@ -227,44 +194,52 @@ class BeasiswaPenerimaController extends Controller
             // 4. Audit log
             ApplicationStatusLog::create([
                 'application_id' => $application->id,
-                'from_status'    => null,
-                'to_status'      => 'submitted',
+                'status'         => $application->status,
                 'changed_by'     => Auth::id(),
-                'note'           => 'Lamaran berhasil disubmit oleh penerima.',
+                'note'           => $isDraft ? 'Lamaran disimpan sebagai draft.' : 'Lamaran berhasil disubmit oleh penerima.',
             ]);
+
+            return $application;
         });
 
-        return redirect()->route('penerima.beasiswa')
-            ->with('success', 'Lamaran berhasil dikirim! Penyalur akan mereview dokumen Anda.');
-    }
+        if ($isDraft) {
+            return redirect()->route('penerima.persyaratan.index')
+                ->with('success', 'Draft lamaran tersimpan. Lengkapi dokumennya, lalu kirim sebelum '.$scholarship->end_date->translatedFormat('d F Y').'.');
+        }
 
-     // -------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------
+        $application->sendReceipt();
+
+        return redirect()->route('penerima.lamaran.show', $application->id)
+            ->with('success', "Lamaran terkirim. Nomor lamaranmu {$application->number()}.");
+    }
 
     /**
-     * Map extension list to MIME types for validation.
+     * Syarat sebelum form lamaran boleh dibuka dan dikirim. Dicek di apply() dan store()
+     * supaya form yang sudah terbuka tidak bisa dikirim setelah syaratnya berubah.
      */
-    private function formatsToMimes(array $formats): string
+    private function applyGuard(Scholarships $scholarship): ?RedirectResponse
     {
-        $map = [
-            'pdf'  => 'application/pdf',
-            'jpg'  => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'png'  => 'image/png',
-            'doc'  => 'application/msword',
-            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        ];
+        $user = Auth::user();
+        $back = redirect()->route('penerima.beasiswa.show', $scholarship->id);
 
-        return collect($formats)
-            ->map(fn($f) => $map[strtolower($f)] ?? null)
-            ->filter()
-            ->unique()
-            ->implode(',');
-    }
+        if (Application::where('user_id', $user->id)->where('scholarship_id', $scholarship->id)->exists()) {
+            return $back->with('info', 'Kamu sudah mendaftar beasiswa ini.');
+        }
 
-    public function beasiswaPersyaratan()
-    {
-        return view('penerima.beasiswa-persyaratan');
+        if ($scholarship->start_date > now() || $scholarship->end_date->endOfDay() < now()) {
+            return $back->with('error', 'Pendaftaran beasiswa ini sudah ditutup.');
+        }
+
+        // Profil wajib lengkap supaya penyalur tahu siapa pelamarnya (docs/penerima.md §4.2)
+        if ($missing = PenerimaProfile::missingItems($user, $user->penerimaProfile)) {
+            return redirect()->route('penerima.profile')
+                ->with('error', 'Lengkapi profilmu dulu sebelum melamar. Yang belum diisi: '.implode(', ', $missing).'.');
+        }
+
+        if ($failures = $scholarship->eligibilityFailures($user->penerimaProfile)) {
+            return $back->with('error', 'Kamu belum memenuhi syarat beasiswa ini: '.implode(' ', $failures));
+        }
+
+        return null;
     }
 }

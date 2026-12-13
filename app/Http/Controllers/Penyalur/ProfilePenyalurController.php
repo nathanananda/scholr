@@ -15,6 +15,14 @@ class ProfilePenyalurController extends Controller
         return view('penyalur.profile.index');
     }
 
+    public function idCard()
+    {
+        $profile = Auth::user()->penyalurProfile;
+        abort_unless($profile, 404);
+
+        return $profile->idCardResponse();
+    }
+
     public function update(Request $request)
     {
         $request->validate([
@@ -61,17 +69,15 @@ class ProfilePenyalurController extends Controller
         // Upload logo
         if ($request->hasFile('logo')) {
             if ($profile?->logo_path) {
-                Storage::delete($profile->logo_path);
+                Storage::disk('public')->delete($profile->logo_path);
             }
             $data['logo_path'] = $request->file('logo')->store('penyalur/logo', 'public');
         }
 
         // Upload KTP PIC
         if ($request->hasFile('pic_id_card')) {
-            if ($profile?->pic_id_card_path) {
-                Storage::delete($profile->pic_id_card_path);
-            }
-            $data['pic_id_card_path'] = $request->file('pic_id_card')->store('penyalur/ktp', 'public');
+            $profile?->deleteIdCardFile();
+            $data['pic_id_card_path'] = $request->file('pic_id_card')->store('penyalur/ktp', 'local');
         }
 
         // Jika sebelumnya rejected, reset ke pending agar admin review ulang

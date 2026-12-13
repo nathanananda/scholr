@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 class CriteriaPenyalurController extends Controller
 {
+    private const LOCKED_MESSAGE = 'Beasiswa ini sudah punya pelamar, jadi kriteria dan dokumen syarat tidak bisa diubah lagi. Aturan main harus sama untuk semua pelamar.';
+
     /**
      * Show the criteria management page.
      */
@@ -20,9 +22,11 @@ class CriteriaPenyalurController extends Controller
     {
         $this->authorizeOwner($scholarship);
 
-        $scholarship->load('criteria.ranges');
+        $scholarship->load('criteria.ranges', 'documents');
+        $applicantCount = $scholarship->applications()->count();
+        $locked = $applicantCount > 0;
 
-        return view('penyalur.beasiswa.criteria', compact('scholarship'));
+        return view('penyalur.beasiswa.criteria', compact('scholarship', 'locked', 'applicantCount'));
     }
 
     /**
@@ -34,6 +38,10 @@ class CriteriaPenyalurController extends Controller
 
         if ($scholarship->isSuspended()) {
             return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
+
+        if ($scholarship->hasApplicants()) {
+            return back()->with('error', self::LOCKED_MESSAGE);
         }
 
         $criteriaInput = $request->input('criteria', []);
@@ -61,6 +69,8 @@ class CriteriaPenyalurController extends Controller
                         'type'           => $criteriaData['type'],
                         'weight'         => $criteriaData['weight'],
                         'input_type'     => $criteriaData['input_type'],
+                        // Dokumen bukti nilai kriteria (docs/penerima.md §4.4). Hanya dokumen milik beasiswa ini.
+                        'proof_document_id' => $scholarship->documents()->whereKey($criteriaData['proof_document_id'] ?? 0)->value('id'),
                     ]
                 );
 
@@ -107,6 +117,10 @@ class CriteriaPenyalurController extends Controller
 
         if ($scholarship->isSuspended()) {
             return back()->with('error', Scholarships::SUSPENDED_MESSAGE);
+        }
+
+        if ($scholarship->hasApplicants()) {
+            return back()->with('error', self::LOCKED_MESSAGE);
         }
 
         $documentsInput = $request->input('documents', []);

@@ -1,294 +1,177 @@
-@extends('penerima.layout.layout')
+@extends('layouts.app')
+
+@section('title', 'Lamaran ' . $application->number())
 
 @section('content')
-    <section>
+    @php
+        $scholarship = $application->scholarship;
+        $announced = $scholarship->isAnnounced();
+        // Jalur Lamaran: 0 dikirim, 1 cek dokumen, 2 seleksi, 3 hasil
+        $step = match ($application->status) {
+            'draft', 'submitted' => 0,
+            'under_review' => 1,
+            'shortlisted' => 2,
+            default => 3,
+        };
+        $failedReasons = [
+            'disqualified' => $application->disqualified_reason ?: 'Lamaran gugur di tahap cek dokumen.',
+            'rejected' => $scholarship->rejection_message ?: 'Lamaranmu belum lolos seleksi kali ini.',
+            'terminated' => $application->terminated_reason ?: 'Beasiswamu dihentikan oleh penyalur.',
+        ];
+    @endphp
 
-        {{-- Back --}}
-        <a href="{{ route('penerima.lamaran.index') }}"
-            class="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-teal-700
-               mb-4 transition-colors">
-            <i class="fa-solid fa-arrow-left text-[11px]"></i> Kembali ke daftar lamaran
-        </a>
+    <x-button variant="ghost" :href="route('penerima.lamaran.index')" class="-ml-3 mb-4"><x-icon name="arrow_back" /> Lamaran saya</x-button>
 
-        {{-- Header --}}
-        @php
-            $statusConfig = [
-                'draft' => ['bg-cyan-50 text-cyan-800', 'Draft'],
-                'submitted' => ['bg-blue-50 text-blue-800', 'Tersubmit'],
-                'under_review' => ['bg-amber-100 text-amber-800', 'Seleksi Dokumen'],
-                'accepted' => ['bg-green-100 text-green-800', 'Diterima'],
-                'rejected' => ['bg-red-100 text-red-800', 'Tidak Lolos'],
-            ];
-            $cfg = $statusConfig[$application->status] ?? $statusConfig['draft'];
-        @endphp
+    <x-page-header :title="$scholarship->name" :description="$scholarship->organizationName() . ' · Nomor lamaran ' . $application->number()">
+        <x-slot:actions><x-status-chip type="application" :status="$application->status" /></x-slot:actions>
+    </x-page-header>
 
-        <div class="bg-white border border-slate-200 rounded-xl p-5 mb-4 flex items-center gap-4">
-            <div
-                class="w-12 h-12 rounded-xl bg-teal-50 flex items-center justify-center
-                    font-display font-bold text-teal-800 text-xs shrink-0">
-                {{ strtoupper(substr($application->scholarship->name, 0, 4)) }}
-            </div>
-            <div class="flex-1 min-w-0">
-                <h2 class="font-display font-bold text-teal-900 text-base truncate">
-                    {{ $application->scholarship->name }}
-                </h2>
-                <p class="text-slate-400 text-xs mt-0.5">
-                    {{ $application->scholarship->penyalur->name }} ·
-                    {{ $application->scholarship->jenjang }} ·
-                    {{ $application->scholarship->kategori }}
-                </p>
-            </div>
-            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 {{ $cfg[0] }}">
-                {{ $cfg[1] }}
-            </span>
-        </div>
+    <x-card class="mb-6">
+        <x-stepper :current="$step" />
+        <p class="mt-4 text-sm text-muted">
+            @if ($application->status === 'draft')
+                Lamaranmu masih draft. Lengkapi dokumennya lalu kirim sebelum {{ $scholarship->end_date->translatedFormat('d F Y') }}.
+            @elseif ($application->submitted_at)
+                Dikirim {{ $application->submitted_at->translatedFormat('d F Y, H:i') }} WIB.
+            @endif
+            @if (! $announced && $scholarship->announcement_date)
+                Hasil diumumkan {{ $scholarship->announcement_date->translatedFormat('d F Y') }}.
+            @endif
+        </p>
+    </x-card>
 
-        {{-- Tabs --}}
-        <div class="flex flex-col gap-1 mb-4" x-data="{ tab: 'timeline' }">
-            <div class="flex justify-start items-center space-x-2">
-                <button @click="tab='timeline'"
-                    :class="tab === 'timeline' ? 'bg-white text-teal-700 border-slate-200 font-semibold' :
-                        'text-teal-800 font-semibold border-transparent'"
-                    class="text-xs px-4 py-2 rounded-xl border transition-all hover:bg-white">
-                    Timeline
-                </button>
-                <button @click="tab='saw'"
-                    :class="tab === 'saw' ? 'bg-white text-teal-700 border-slate-200 font-semibold' :
-                        'text-teal-800 font-semibold border-transparent'"
-                    class="text-xs px-4 py-2 rounded-xl border transition-all hover:bg-white">
-                    Skor SAW
-                </button>
-                <button @click="tab='dokumen'"
-                    :class="tab === 'dokumen' ? 'bg-white text-teal-700 border-slate-200 font-semibold' :
-                        'text-teal-800 font-semibold border-transparent'"
-                    class="text-xs px-4 py-2 rounded-xl border transition-all hover:bg-white">
-                    Dokumen
-                </button>
-            </div>
+    @if (isset($failedReasons[$application->status]))
+        <x-alert tone="{{ $application->status === 'rejected' ? 'info' : 'danger' }}" :title="$application->status === 'rejected' ? 'Belum lolos kali ini' : 'Lamaran tidak dilanjutkan'" class="mb-6">
+            {{ $failedReasons[$application->status] }}
+            @if ($application->status === 'terminated')
+                Kalau menurutmu keputusan ini keliru, <x-text-link :href="route('laporan.create', ['kategori' => 'banding_penghentian'])">ajukan banding</x-text-link>.
+            @endif
+        </x-alert>
+    @endif
 
-            {{-- ===== TAB: TIMELINE ===== --}}
-            <template x-if="tab==='timeline'">
-                <div class="bg-white border border-slate-200 rounded-xl p-5 w-full mt-0">
-                    <h3 class="font-display text-sm font-bold text-teal-900 mb-5">
-                        {{ $application->scholarship->name }} — Detail Tahapan
-                    </h3>
-                    <div class="flex flex-col">
-                        @foreach ($statusLogs as $index => $log)
-                            @php
-                                $isLast = $index === count($statusLogs) - 1;
-                                $iconMap = [
-                                    'submitted' => ['bg-green-100 text-green-700', 'check'],
-                                    'under_review' => ['bg-amber-100 text-amber-700', 'hourglass_empty'],
-                                    'accepted' => ['bg-teal-50 text-teal-700 border-2 border-teal-500', 'emoji_events'],
-                                    'rejected' => ['bg-red-100 text-red-700', 'close'],
-                                ];
-                                $iconCfg = $iconMap[$log->status] ?? [
-                                    'bg-slate-100 text-slate-500',
-                                    'radio_button_unchecked',
-                                ];
-                            @endphp
-                            <div class="flex gap-4">
-                                <div class="flex flex-col items-center">
-                                    <div
-                                        class="w-7 h-7 rounded-full {{ $iconCfg[0] }} flex items-center
-                                            justify-content-center shrink-0">
-                                        <span class="material-symbols-outlined text-[14px]">{{ $iconCfg[1] }}</span>
-                                    </div>
-                                    @if (!$isLast)
-                                        <div class="w-0.5 bg-teal-400 flex-1 my-1 min-h-[20px]"></div>
-                                    @endif
-                                </div>
-                                <div class="{{ $isLast ? 'pb-2' : 'pb-5' }}">
-                                    <p
-                                        class="text-sm font-semibold {{ $log->status === 'accepted' ? 'text-teal-700' : 'text-teal-900' }}">
-                                        {{ $log->label }}
-                                    </p>
-                                    <p class="text-xs text-slate-400 mt-0.5">
-                                        {{ $log->created_at->format('d F Y') }}
-                                        @if ($log->note)
-                                            · {{ $log->note }}
-                                        @endif
-                                    </p>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            </template>
+    @include('penerima.lamaran.partials.tindak-lanjut')
 
-            {{-- ===== TAB: SAW ===== --}}
-            <template x-if="tab==='saw'">
-                <div class="bg-white border border-slate-200 rounded-xl p-5 w-full">
-                    @if ($application->saw_score)
-                        {{-- Info banner --}}
-                        <div
-                            class="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 flex gap-3
-                                items-start text-xs text-blue-800 mb-5">
-                            <i class="fa-solid fa-circle-info mt-0.5 shrink-0"></i>
-                            <span>Skor dihitung otomatis menggunakan metode <strong>Simple Additive Weighting
-                                    (SAW)</strong>.
-                                Setiap kriteria dinormalisasi lalu dikalikan bobotnya.</span>
-                        </div>
-
-                        {{-- Score hero --}}
-                        <div class="bg-teal-50 rounded-xl p-5 flex items-center justify-around gap-4 mb-5">
-                            <div class="text-center">
-                                <p class="text-3xl font-extrabold text-teal-700">
-                                    {{ number_format($application->saw_score, 3) }}
-                                </p>
-                                <p class="text-xs text-slate-500 mt-1">Skor SAW kamu</p>
-                            </div>
-                            <div class="w-px h-14 bg-teal-200"></div>
-                            <div class="text-center">
-                                <p class="text-3xl font-extrabold text-teal-700">#{{ $application->saw_rank }}</p>
-                                <p class="text-xs text-slate-500 mt-1">Ranking kamu</p>
-                                <p class="text-xs text-slate-400">dari {{ $totalApplicants }} pelamar</p>
-                            </div>
-                            <div class="w-px h-14 bg-teal-200"></div>
-                            <div class="text-center">
-                                <p
-                                    class="text-sm font-bold text-teal-700 bg-white border border-teal-200
-                                      px-3 py-1.5 rounded-lg">
-                                    Kuota: {{ $application->scholarship->quota }}
-                                </p>
-                                @if ($application->saw_rank <= $application->scholarship->quota)
-                                    <p class="text-xs text-green-600 font-semibold mt-2">✓ Masuk kuota</p>
-                                @else
-                                    <p class="text-xs text-red-500 font-semibold mt-2">✗ Di luar kuota</p>
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div class="flex min-w-0 flex-col gap-6">
+            <x-card title="Dokumen" description="Dokumen yang kamu kirim dan hasil pengecekan penyalur.">
+                @forelse ($applicationDocuments as $doc)
+                    <div class="border-t border-line py-4 first:border-t-0 first:pt-0">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="font-medium text-ink">{{ $doc->scholarshipDocument?->name ?? 'Dokumen' }}</p>
+                                @if ($doc->file_path)
+                                    <a href="{{ route('penerima.lamaran.dokumen', [$application->id, $doc->id]) }}"
+                                        target="_blank" rel="noopener" data-no-skeleton
+                                        class="text-sm text-primary underline-offset-4 hover:underline">{{ $doc->original_filename ?? 'Lihat file' }}</a>
                                 @endif
                             </div>
+                            <x-status-chip type="document" :status="$doc->status" />
                         </div>
 
-                        {{-- Criteria breakdown --}}
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-xs border-collapse">
-                                <thead>
-                                    <tr class="bg-slate-50">
-                                        <th
-                                            class="text-left px-3 py-2.5 text-slate-400 font-semibold uppercase tracking-wide">
-                                            Kriteria</th>
-                                        <th
-                                            class="text-left px-3 py-2.5 text-slate-400 font-semibold uppercase tracking-wide">
-                                            Tipe</th>
-                                        <th class="px-3 py-2.5 text-slate-400 font-semibold uppercase tracking-wide">Nilai
-                                        </th>
-                                        <th class="px-3 py-2.5 text-slate-400 font-semibold uppercase tracking-wide">
-                                            Normalisasi</th>
-                                        <th class="px-3 py-2.5 text-slate-400 font-semibold uppercase tracking-wide">Bobot
-                                        </th>
-                                        <th class="px-3 py-2.5 text-slate-400 font-semibold uppercase tracking-wide">
-                                            Kontribusi</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach ($sawResults as $result)
-                                        <tr class="border-t border-slate-100">
-                                            <td class="px-3 py-2.5 font-semibold text-teal-900">
-                                                {{ $result->criteria->name }}
-                                            </td>
-                                            <td class="px-3 py-2.5">
-                                                <span
-                                                    class="text-[10px] font-bold px-2 py-0.5 rounded-md
-                                                {{ $result->criteria->type === 'benefit' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700' }}">
-                                                    {{ ucfirst($result->criteria->type) }}
-                                                </span>
-                                            </td>
-                                            <td class="px-3 py-2.5 text-center text-slate-700">
-                                                {{ $result->raw_value }}
-                                            </td>
-                                            <td class="px-3 py-2.5">
-                                                <div class="flex items-center gap-2">
-                                                    <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                                        <div class="h-full bg-teal-500 rounded-full"
-                                                            style="width: {{ $result->normalized_value * 100 }}%"></div>
-                                                    </div>
-                                                    <span class="text-teal-700 font-semibold min-w-[36px] text-right">
-                                                        {{ number_format($result->normalized_value, 3) }}
-                                                    </span>
-                                                </div>
-                                            </td>
-                                            <td class="px-3 py-2.5 text-center text-slate-600">
-                                                {{ $result->criteria->weight / 1 }}%
-                                            </td>
-                                            <td class="px-3 py-2.5 text-center font-bold text-teal-900">
-                                                {{ number_format($result->weighted_value, 3) }}
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                    <tr class="bg-teal-50 border-t-2 border-teal-200">
-                                        <td colspan="5" class="px-3 py-2.5 text-xs text-teal-700">
-                                            Total skor SAW (Σ bobot × normalisasi)
-                                        </td>
-                                        <td class="px-3 py-2.5 text-center text-base font-extrabold text-teal-700">
-                                            {{ number_format($application->saw_score, 3) }}
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <p class="text-[11px] text-slate-400 mt-3">
-                            Formula: Benefit → nilai / max · Cost → min / nilai. Skor akhir = Σ (bobot × nilai normalisasi).
-                        </p>
-                    @else
-                        <div class="flex flex-col items-center justify-center py-14 gap-3 text-slate-400">
-                            <i class="fa-solid fa-chart-bar text-4xl opacity-30"></i>
-                            <p class="text-sm text-center">Skor SAW belum tersedia.<br>
-                                Perhitungan dilakukan setelah semua dokumen terverifikasi.</p>
-                        </div>
-                    @endif
-                </div>
-            </template>
+                        @if ($doc->status === 'rejected')
+                            @if ($doc->rejection_note)
+                                <p class="mt-2 text-sm text-ink"><span class="font-semibold">Catatan penyalur:</span> {{ $doc->rejection_note }}</p>
+                            @endif
 
-            {{-- ===== TAB: DOKUMEN ===== --}}
-            <template x-if="tab==='dokumen'">
-                <div class="bg-white border border-slate-200 rounded-xl p-5 w-full">
-                    <div class="flex flex-col gap-3">
-                        @foreach ($applicationDocuments as $doc)
-                            @php
-                                $docCfg = [
-                                    'uploaded' => ['bg-blue-50 text-blue-700', 'Menunggu Review'],
-                                    'approved' => ['bg-green-100 text-green-800', 'Disetujui'],
-                                    'rejected' => ['bg-red-100 text-red-800', 'Ditolak'],
-                                ];
-                                $dc = $docCfg[$doc->status] ?? ['bg-slate-100 text-slate-600', 'Belum diupload'];
-                            @endphp
-                            <div
-                                class="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200
-                                    {{ $doc->status === 'rejected' ? 'bg-red-50 border-red-200' : 'bg-white' }}">
-                                <div class="w-9 h-9 rounded-lg bg-slate-50 flex items-center justify-center shrink-0">
-                                    <i class="fa-solid fa-file-lines text-slate-400"></i>
-                                </div>
-                                <div class="flex-1 min-w-0">
-                                    <p class="text-sm font-semibold text-teal-900">
-                                        {{ $doc->scholarshipDocument->name }}
-                                    </p>
-                                    @if ($doc->rejection_note)
-                                        <p class="text-xs text-red-500 mt-0.5">
-                                            <i class="fa-solid fa-triangle-exclamation text-[10px]"></i>
-                                            {{ $doc->rejection_note }}
-                                        </p>
-                                    @else
-                                        <p class="text-xs text-slate-400 mt-0.5">
-                                            {{ $doc->updated_at?->format('d M Y') ?? '-' }}
-                                        </p>
-                                    @endif
-                                </div>
-                                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 {{ $dc[0] }}">
-                                    {{ $dc[1] }}
-                                </span>
-                                @if ($doc->status === 'rejected')
-                                    <a href="{{ route('penerima.lamaran.reupload', $doc->id) }}"
-                                        class="text-xs font-semibold text-white bg-teal-600 px-3 py-1.5
-                                           rounded-lg hover:bg-teal-700 transition-all shrink-0">
-                                        Upload Ulang
-                                    </a>
+                            @if ($doc->canBeRevised() && in_array($application->status, \App\Models\Application::DISQUALIFIABLE_STATUSES, true))
+                                @if ($doc->revision_deadline)
+                                    <p class="mt-1 text-sm text-danger">Perbaiki sebelum {{ $doc->revision_deadline->translatedFormat('d M Y, H:i') }}.</p>
                                 @endif
-                            </div>
-                        @endforeach
+                                <form method="POST" enctype="multipart/form-data"
+                                    action="{{ route('lamaran.reupload', [$application->id, $doc->scholarship_document_id]) }}"
+                                    x-data="{ loading: false }" x-on:submit="loading = true" class="mt-3 flex flex-col gap-3">
+                                    @csrf
+                                    @method('PATCH')
+                                    <x-file-upload name="document" label="Upload file pengganti"
+                                        :formats="$doc->scholarshipDocument->formats()" :max-kb="$doc->scholarshipDocument->max_size_kb ?? 2048" required />
+                                    <div><x-button x-bind:disabled="loading">Kirim perbaikan</x-button></div>
+                                </form>
+                            @elseif ($doc->revision_deadline?->isPast())
+                                <p class="mt-1 text-sm text-muted">Tenggat perbaikan sudah lewat.</p>
+                            @endif
+                        @endif
                     </div>
-                </div>
-            </template>
+                @empty
+                    <p class="text-sm text-muted">Belum ada dokumen yang diupload.</p>
+                @endforelse
+            </x-card>
+
+            <x-card title="Skor seleksi">
+                @if ($announced && $application->saw_score !== null && $sawResults->isNotEmpty())
+                    <p class="text-sm text-muted">Peringkatmu</p>
+                    <p class="text-3xl font-bold tabular-nums text-ink">#{{ $application->saw_rank }} <span class="text-base font-normal text-muted">dari {{ $totalApplicants }} pelamar</span></p>
+                    <x-table caption="Rincian skor per kriteria" min-width="480px" class="mt-4">
+                        <x-slot:head>
+                            <tr>
+                                <th scope="col">Kriteria</th>
+                                <th scope="col" class="text-right tabular-nums">Nilaimu</th>
+                                <th scope="col" class="text-right tabular-nums">Bobot</th>
+                                <th scope="col" class="text-right tabular-nums">Skor</th>
+                            </tr>
+                        </x-slot:head>
+                        @foreach ($sawResults as $result)
+                            <tr>
+                                <td>{{ $result->criteria?->name }}</td>
+                                <td class="text-right tabular-nums">{{ rtrim(rtrim(number_format((float) $result->raw_value, 2, ',', '.'), '0'), ',') }}</td>
+                                <td class="text-right tabular-nums">{{ number_format((float) $result->weight * 100, 0) }}%</td>
+                                <td class="text-right tabular-nums">{{ number_format((float) $result->weighted_value, 3, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                        <tr>
+                            <td colspan="3" class="font-semibold">Total</td>
+                            <td class="text-right font-semibold tabular-nums">{{ number_format((float) $application->saw_score, 3, ',', '.') }}</td>
+                        </tr>
+                    </x-table>
+                @else
+                    <p class="text-sm text-muted">Skormu muncul di sini setelah hasil seleksi diumumkan.</p>
+                @endif
+            </x-card>
         </div>
 
-    </section>
+        <aside class="flex flex-col gap-6">
+            <x-card title="Riwayat">
+                @if ($statusLogs->isEmpty())
+                    <p class="text-sm text-muted">Belum ada riwayat.</p>
+                @else
+                    <ol class="flex flex-col gap-4">
+                        @foreach ($statusLogs->reverse() as $log)
+                            <li class="flex gap-3">
+                                <span class="mt-1.5 size-2 shrink-0 rounded-full {{ $loop->first ? 'bg-primary' : 'bg-line' }}" aria-hidden="true"></span>
+                                <div class="min-w-0">
+                                    <x-status-chip type="application" :status="$log->status" />
+                                    @if ($log->note)
+                                        <p class="mt-1 text-sm text-ink">{{ $log->note }}</p>
+                                    @endif
+                                    <p class="mt-0.5 text-xs text-muted">{{ $log->created_at?->translatedFormat('d M Y, H:i') }}</p>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ol>
+                @endif
+            </x-card>
+
+            <x-card>
+                <x-button variant="secondary" class="w-full" :href="route('penerima.beasiswa.show', $scholarship->id)">Lihat detail beasiswa</x-button>
+
+                @if ($canWithdraw)
+                    <x-button type="button" variant="ghost" class="mt-2 w-full"
+                        x-data x-on:click="$dispatch('open-modal', 'tarik-lamaran')">Tarik lamaran</x-button>
+                @endif
+            </x-card>
+        </aside>
+    </div>
+
+    @if ($canWithdraw)
+        <x-modal name="tarik-lamaran" title="Tarik lamaran ini?" :show="$errors->has('reason')">
+            <p class="text-sm text-muted">Lamaranmu untuk {{ $scholarship->name }} tidak akan diproses lagi, dan kamu tidak bisa melamar beasiswa ini lagi.</p>
+            <form id="form-tarik" method="POST" action="{{ route('penerima.lamaran.tarik', $application->id) }}" class="mt-4">
+                @csrf
+                <x-textarea name="reason" label="Alasan (opsional)" rows="3">{{ old('reason') }}</x-textarea>
+            </form>
+            <x-slot:footer>
+                <x-button type="button" variant="secondary" x-on:click="close()">Batal</x-button>
+                <x-button variant="danger" form="form-tarik">Ya, tarik lamaran</x-button>
+            </x-slot:footer>
+        </x-modal>
+    @endif
 @endsection

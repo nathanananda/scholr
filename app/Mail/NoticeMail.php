@@ -10,11 +10,11 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * Email untuk user yang terkena tindakan admin (verifikasi, suspend, penangguhan beasiswa).
+ * Email kabar penting untuk user, dikirim lewat App\Support\UserNotice.
  * Dikirim lewat queue, jadi butuh `php artisan queue:work` yang berjalan.
  * Isinya teks biasa, bukan model, supaya tetap terkirim walau datanya berubah sebelum job jalan.
  */
-class AdminActionMail extends Mailable implements ShouldQueue
+class NoticeMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
@@ -25,6 +25,7 @@ class AdminActionMail extends Mailable implements ShouldQueue
         public ?string $reason = null,
         public ?string $actionUrl = null,
         public ?string $actionLabel = null,
+        public string $reasonLabel = 'Catatan dari admin Scholr',
     ) {}
 
     public function envelope(): Envelope
@@ -34,6 +35,6 @@ class AdminActionMail extends Mailable implements ShouldQueue
 
     public function content(): Content
     {
-        return new Content(markdown: 'emails.admin-action');
+        return new Content(markdown: 'emails.notice');
     }
 }

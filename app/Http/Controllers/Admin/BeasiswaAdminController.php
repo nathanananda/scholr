@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  */
 class BeasiswaAdminController extends Controller
 {
-    public const STATUSES = ['Aktif', 'Seleksi', 'Selesai', 'Draft', 'Ditangguhkan'];
+    public const STATUSES = ['Aktif', 'Seleksi', 'Selesai', 'Draft', 'Ditangguhkan', 'Diarsipkan'];
 
     public function index(Request $request)
     {

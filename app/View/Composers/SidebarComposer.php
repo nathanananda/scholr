@@ -2,6 +2,7 @@
 
 namespace App\View\Composers;
 
+use App\Models\Application;
 use App\Models\PenyalurProfile;
 use App\Models\Report;
 use App\Models\Scholarships;
@@ -11,7 +12,6 @@ use Illuminate\View\View;
  * Menu sidebar untuk layouts/app, per role (design.md §7).
  *
  * Aturan: hanya tampilkan menu yang halamannya sudah ada (docs/admin.md §7).
- * Role penyalur & penerima ditambahkan di sini saat halamannya dimigrasi ke layouts/app.
  */
 class SidebarComposer
 {
@@ -21,6 +21,8 @@ class SidebarComposer
 
         $view->with('navGroups', match ($user?->role) {
             'admin' => $this->admin(),
+            'penyalur' => $this->penyalur(),
+            'penerima' => $this->penerima(),
             default => [],
         });
 
@@ -108,6 +110,82 @@ class SidebarComposer
                     ],
                 ],
             ],
+        ];
+    }
+
+    private function penyalur(): array
+    {
+        $user = auth()->user();
+        $verified = $user->penyalurProfile?->verification_status === 'verified';
+
+        // Menu fitur hanya muncul setelah lembaga terverifikasi, sama dengan middleware penyalur.verified.
+        if (! $verified) {
+            return [
+                ['label' => null, 'items' => [
+                    ['label' => 'Profil lembaga', 'icon' => 'apartment', 'route' => 'penyalur.profile', 'active' => 'penyalur.profile*'],
+                    ['label' => 'Laporan & banding', 'icon' => 'flag', 'route' => 'laporan.index', 'active' => 'laporan.*'],
+                ]],
+            ];
+        }
+
+        // Pelamar yang dokumennya menunggu dicek
+        $waitingCheck = Application::where('status', 'submitted')
+            ->whereHas('scholarship', fn ($q) => $q->where('penyalur_id', $user->id))
+            ->whereHas('documents', fn ($q) => $q->where('status', 'uploaded'))
+            ->count();
+
+        return [
+            ['label' => null, 'items' => [
+                ['label' => 'Dashboard', 'icon' => 'space_dashboard', 'route' => 'penyalur.dashboard', 'active' => 'penyalur.dashboard'],
+            ]],
+            ['label' => 'Beasiswa', 'items' => [
+                ['label' => 'Beasiswa saya', 'icon' => 'school', 'route' => 'penyalur.beasiswa', 'active' => 'penyalur.beasiswa*'],
+                [
+                    'label' => 'Pelamar',
+                    'icon' => 'group',
+                    'route' => 'penyalur.pelamar.index',
+                    'active' => 'penyalur.pelamar.*',
+                    'badge' => $waitingCheck ?: null,
+                    'badge_label' => "{$waitingCheck} pelamar menunggu dokumennya dicek",
+                ],
+                ['label' => 'Penerima & dana', 'icon' => 'volunteer_activism', 'route' => 'penyalur.penerima.overview', 'active' => 'penyalur.penerima.*'],
+            ]],
+            ['label' => 'Akun', 'items' => [
+                ['label' => 'Profil lembaga', 'icon' => 'apartment', 'route' => 'penyalur.profile', 'active' => 'penyalur.profile*'],
+                ['label' => 'Laporan & banding', 'icon' => 'flag', 'route' => 'laporan.index', 'active' => 'laporan.*'],
+            ]],
+        ];
+    }
+
+    private function penerima(): array
+    {
+        // Lamaran yang dokumennya diminta diperbaiki
+        $needsFix = Application::where('user_id', auth()->id())
+            ->whereIn('status', Application::DISQUALIFIABLE_STATUSES)
+            ->whereHas('documents', fn ($q) => $q->where('status', 'rejected'))
+            ->count();
+
+        return [
+            ['label' => null, 'items' => [
+                ['label' => 'Dashboard', 'icon' => 'space_dashboard', 'route' => 'penerima.dashboard', 'active' => 'penerima.dashboard'],
+            ]],
+            ['label' => 'Beasiswa', 'items' => [
+                ['label' => 'Cari beasiswa', 'icon' => 'search', 'route' => 'penerima.beasiswa', 'active' => 'penerima.beasiswa*'],
+                ['label' => 'Lamaran saya', 'icon' => 'description', 'route' => 'penerima.lamaran.index', 'active' => 'penerima.lamaran.*'],
+                [
+                    'label' => 'Dokumen',
+                    'icon' => 'folder_open',
+                    'route' => 'penerima.persyaratan.index',
+                    'active' => 'penerima.persyaratan.*',
+                    'badge' => $needsFix ?: null,
+                    'badge_label' => "{$needsFix} lamaran punya dokumen yang perlu diperbaiki",
+                ],
+            ]],
+            ['label' => 'Akun', 'items' => [
+                ['label' => 'Profil', 'icon' => 'person', 'route' => 'penerima.profile', 'active' => 'penerima.profile*'],
+                ['label' => 'Notifikasi', 'icon' => 'notifications', 'route' => 'penerima.notifikasi', 'active' => 'penerima.notifikasi*'],
+                ['label' => 'Laporan & bantuan', 'icon' => 'flag', 'route' => 'laporan.index', 'active' => 'laporan.*'],
+            ]],
         ];
     }
 }

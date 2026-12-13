@@ -1,12 +1,15 @@
 <?php
 
-namespace App\Http\Controllers\Penyalur;
+namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Models\Notification;
 use Illuminate\Http\Request;
 
-class NotifikasiPenyalurController extends Controller
+/**
+ * Halaman notifikasi in-app untuk penyalur dan penerima.
+ * Route mengikuti role user (penyalur.notifikasi.* / penerima.notifikasi.*).
+ */
+class NotifikasiController extends Controller
 {
     public function index(Request $request)
     {
@@ -23,22 +26,27 @@ class NotifikasiPenyalurController extends Controller
             });
         }
 
-        return view('penyalur.notifikasi', [
+        $role = $request->user()->role;
+
+        return view('notifikasi.index', [
+            'routePrefix' => "{$role}.notifikasi",
             'notifications' => $query->paginate(15),
-            'unreadCount'   => Notification::where('user_id', auth()->id())->whereNull('read_at')->count(),
-            'todayCount'    => Notification::where('user_id', auth()->id())->whereDate('created_at', today())->count(),
+            'unreadCount' => Notification::where('user_id', auth()->id())->whereNull('read_at')->count(),
+            'todayCount' => Notification::where('user_id', auth()->id())->whereDate('created_at', today())->count(),
         ]);
     }
 
     public function markAllRead()
     {
         Notification::where('user_id', auth()->id())->whereNull('read_at')->update(['read_at' => now()]);
+
         return back()->with('success', 'Semua notifikasi ditandai dibaca.');
     }
 
     public function dismiss($id)
     {
         Notification::where('id', $id)->where('user_id', auth()->id())->delete();
+
         return back();
     }
 }

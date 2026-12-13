@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class PenyalurProfile extends Model
 {
@@ -26,6 +27,32 @@ class PenyalurProfile extends Model
 
     /** Data yang kalau diubah penyalur terverifikasi, statusnya kembali ke pending (docs/admin.md §2.1). */
     public const SENSITIVE_FIELDS = ['organization_name', 'organization_type', 'npwp', 'pic_name', 'pic_id_card_path'];
+
+    /**
+     * KTP penanggung jawab disimpan di disk privat `local` (docs/penyalur.md §3.2). File lama yang
+     * terlanjur di disk `public` tetap bisa dibuka sampai penyalur mengunggah ulang.
+     */
+    public function idCardResponse()
+    {
+        $path = $this->pic_id_card_path;
+
+        foreach (['local', 'public'] as $disk) {
+            if ($path && Storage::disk($disk)->exists($path)) {
+                return Storage::disk($disk)->response($path);
+            }
+        }
+
+        abort(404);
+    }
+
+    /** Hapus file KTP dari disk mana pun tempatnya tersimpan. */
+    public function deleteIdCardFile(): void
+    {
+        if ($this->pic_id_card_path) {
+            Storage::disk('local')->delete($this->pic_id_card_path);
+            Storage::disk('public')->delete($this->pic_id_card_path);
+        }
+    }
 
     public function user()
     {

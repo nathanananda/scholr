@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AdminActivityLog;
 use App\Models\Report;
 use App\Models\User;
-use App\Support\AdminNotice;
+use App\Support\UserNotice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -112,7 +112,7 @@ class AkunAdminController extends Controller
                 'beasiswa_ditangguhkan' => $scholarships->pluck('id')->all(),
             ]);
 
-            AdminNotice::send(
+            UserNotice::send(
                 $user,
                 'account_suspended',
                 'Akunmu ditangguhkan',
@@ -166,7 +166,7 @@ class AkunAdminController extends Controller
                 'beasiswa_dipulihkan' => $scholarships->pluck('id')->all(),
             ]);
 
-            AdminNotice::send(
+            UserNotice::send(
                 $user,
                 'account_activated',
                 'Akunmu sudah aktif lagi',

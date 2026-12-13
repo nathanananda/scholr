@@ -1,4 +1,5 @@
-@extends(auth()->user()->role . '.layout.layout')
+{{-- Penerima masih memakai layout lamanya; role lain sudah pindah ke layouts.app (design.md §7). --}}
+@extends('layouts.app')
 
 @section('title', 'Buat laporan')
 
@@ -11,7 +12,7 @@
     $meta = $category ? $categories[$category] : null;
     $subjectLabel = match ($meta['subject'] ?? null) {
         'pelamar' => 'Pelamar yang dilaporkan',
-        'lamaran', 'lamaran_diterima' => 'Lamaran',
+        'lamaran', 'lamaran_diterima', 'lamaran_dihentikan' => 'Lamaran',
         'penyalur' => 'Lembaga',
         default => 'Beasiswa',
     };
@@ -58,6 +59,9 @@
                                 @break
                             @case('lamaran_diterima')
                                 Kategori ini untuk beasiswa yang sudah menerimamu.
+                                @break
+                            @case('lamaran_dihentikan')
+                                Tidak ada beasiswamu yang dihentikan penyalur.
                                 @break
                             @case('penyalur')
                                 Kategori ini hanya untuk lembaga yang verifikasinya ditolak.

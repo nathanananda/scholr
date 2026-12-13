@@ -170,7 +170,7 @@
                 @else
                     <p class="text-3xl font-bold tabular-nums text-ink">{{ number_format($totalApplicants, 0, ',', '.') }}</p>
                     <ul class="mt-3 space-y-2">
-                        @foreach (['submitted', 'under_review', 'accepted', 'rejected', 'draft'] as $appStatus)
+                        @foreach (['submitted', 'under_review', 'shortlisted', 'offered', 'waitlisted', 'accepted', 'declined', 'rejected', 'disqualified', 'terminated', 'draft'] as $appStatus)
                             @if ($applicationCounts[$appStatus] ?? 0)
                                 <li class="flex items-center justify-between gap-3">
                                     <x-status-chip type="application" :status="$appStatus" />

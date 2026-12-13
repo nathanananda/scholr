@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AdminActivityLog;
 use App\Models\PenyalurProfile;
-use App\Support\AdminNotice;
+use App\Support\UserNotice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +46,12 @@ class VerifikasiAdminController extends Controller
         return view('admin.verifikasi.show', compact('profile'));
     }
 
+    /** Buka KTP penanggung jawab dari disk privat (docs/penyalur.md §3.2). */
+    public function idCard($id)
+    {
+        return PenyalurProfile::findOrFail($id)->idCardResponse();
+    }
+
     /**
      * Approve penyalur. Semua poin checklist wajib dicentang (docs/admin.md §2.1).
      */
@@ -76,7 +82,7 @@ class VerifikasiAdminController extends Controller
 
             AdminActivityLog::record('verifikasi.setujui', 'penyalur', $profile->id, $profile->organization_name);
 
-            AdminNotice::send(
+            UserNotice::send(
                 $profile->user,
                 'account_verified',
                 'Lembagamu sudah terverifikasi',
@@ -118,7 +124,7 @@ class VerifikasiAdminController extends Controller
 
             AdminActivityLog::record('verifikasi.tolak', 'penyalur', $profile->id, $profile->organization_name, $request->verification_note);
 
-            AdminNotice::send(
+            UserNotice::send(
                 $profile->user,
                 'account_rejected',
                 'Data lembagamu perlu diperbaiki',

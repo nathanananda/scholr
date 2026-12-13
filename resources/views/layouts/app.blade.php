@@ -204,6 +204,11 @@
                 <p x-show="notifTab === 'unread' && {{ $unreadNotifCount }} === 0" x-cloak
                     class="px-5 py-10 text-center text-sm text-muted">Semua notifikasi udah kamu baca.</p>
             @endif
+            @if (in_array(auth()->user()?->role, ['penyalur', 'penerima'], true))
+                <div class="border-t border-line p-3">
+                    <x-button variant="ghost" class="w-full" :href="route(auth()->user()->role.'.notifikasi')">Lihat semua notifikasi</x-button>
+                </div>
+            @endif
         </section>
     </div>
 

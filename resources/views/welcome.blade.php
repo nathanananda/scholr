@@ -513,6 +513,14 @@
                         <a href="{{ route('aturan-beasiswa') }}"
                             class="inline-flex min-h-11 items-center rounded-control px-2 text-sm text-muted hover:text-ink hover:underline underline-offset-4">Aturan beasiswa</a>
                     </li>
+                    <li>
+                        <a href="{{ route('legal.privasi') }}"
+                            class="inline-flex min-h-11 items-center rounded-control px-2 text-sm text-muted hover:text-ink hover:underline underline-offset-4">Kebijakan privasi</a>
+                    </li>
+                    <li>
+                        <a href="{{ route('legal.syarat') }}"
+                            class="inline-flex min-h-11 items-center rounded-control px-2 text-sm text-muted hover:text-ink hover:underline underline-offset-4">Syarat &amp; ketentuan</a>
+                    </li>
                     @unless ($dashboardRoute)
                         <li>
                             <a href="{{ route('login') }}"

@@ -3,7 +3,7 @@
 @section('title', 'Beasiswa')
 
 @php
-    $statusLabels = ['Aktif' => 'Buka', 'Seleksi' => 'Seleksi', 'Selesai' => 'Selesai', 'Draft' => 'Draft', 'Ditangguhkan' => 'Ditangguhkan'];
+    $statusLabels = ['Aktif' => 'Buka', 'Seleksi' => 'Seleksi', 'Selesai' => 'Selesai', 'Draft' => 'Draft', 'Ditangguhkan' => 'Ditangguhkan', 'Diarsipkan' => 'Diarsipkan'];
     $statusOptions = ['' => 'Semua status (' . $counts->sum() . ')']
         + collect($statusLabels)
             ->mapWithKeys(fn ($label, $value) => [$value => $label . ' (' . ($counts[$value] ?? 0) . ')'])

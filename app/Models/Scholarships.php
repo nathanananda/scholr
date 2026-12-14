@@ -79,9 +79,7 @@ class Scholarships extends Model
             return null;
         }
 
-        $amount = $this->benefit_currency === 'USD'
-            ? 'USD '.number_format((float) $this->benefit_amount, 0, '.', ',')
-            : 'Rp '.number_format((float) $this->benefit_amount, 0, ',', '.');
+        $amount = 'Rp '.number_format((float) $this->benefit_amount, 0, ',', '.');
 
         return trim($amount.' '.(self::PERIOD_LABELS[$this->benefit_period] ?? ''));
     }
